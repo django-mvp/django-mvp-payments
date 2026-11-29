@@ -4,14 +4,16 @@
 {# @prop plans:text | description:"What {% stripe_plans %} returns, for how this reader buys it." | required #}
 {# The price comes straight after the name, so prices line up across a row whatever the descriptions' lengths. #}
 <c-vars price plans />
-<c-mvp.card id="{{ price.id }}"
-            title="{{ price.product.name }}"
-            class="h-full border-2 {% if price.id == plans.ready %}border-primary{% else %}border-base-100{% endif %}">
-  {% if price.id in plans.held %}
-    <c-slot name="badges">
-      <c-badge variant="primary" soft size="sm" text="{% translate 'Current' %}" title="{% translate 'You are subscribed to this plan' %}" />
-    </c-slot>
-  {% endif %}
+<c-card id="{{ price.id }}"
+        class="h-full border-2 {% if price.id == plans.ready %}border-primary{% else %}border-base-100{% endif %}">
+  <c-card.header title="{{ price.product.name }}">
+    {% if price.id in plans.held %}
+      <c-slot name="badges">
+        <c-badge variant="primary" soft size="sm" text="{% translate 'Current' %}" title="{% translate 'You are subscribed to this plan' %}" />
+      </c-slot>
+    {% endif %}
+  </c-card.header>
+  <c-card.body>
   <c-stripe.plan-price :price="price" />
   <div class="flex flex-col gap-4 grow">
     {% if price.product.description %}
@@ -22,4 +24,5 @@
   <div class="pt-4">
     <c-stripe.plan-choose :price="price" :plans="plans" />
   </div>
-</c-mvp.card>
+  </c-card.body>
+</c-card>

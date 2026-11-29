@@ -3,7 +3,8 @@
 {# @prop subscription:text | description:"A mvp_payments.namespaces.stripe_records.CurrentSubscription." | required #}
 {# A status this component does not recognise still renders, as itself, with a neutral badge (Article XV). #}
 <c-vars subscription />
-<c-mvp.card>
+<c-card>
+  <c-card.header>
   <c-slot name="badges">
     {% if subscription.status == "active" %}
       <c-badge variant="success" text="{{ subscription.status }}" />
@@ -15,6 +16,8 @@
       <c-badge text="{{ subscription.status }}" />
     {% endif %}
   </c-slot>
+  </c-card.header>
+  <c-card.body>
   {% if subscription.period_start or subscription.period_end %}
     <c-mvp.data-field label="{% translate 'Current period' %}">
       {{ subscription.period_start|date }} – {{ subscription.period_end|date }}
@@ -29,4 +32,5 @@
       {% endif %}
     </div>
   </div>
-</c-mvp.card>
+  </c-card.body>
+</c-card>

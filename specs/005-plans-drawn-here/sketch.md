@@ -15,7 +15,7 @@
   into words ("every month", "every 3 months").
 - **Page.** Before this feature `PlansPageView` rendered `mvp_payments/stripe/plans.html`
   inside the Account Center, routed by the Stripe contribution, open to everyone. `<c-stripe.plans-unavailable>` is the "not available" empty state.
-- **Components to compose.** `<c-mvp.card>` (title, badges, footer slots), `<c-mvp.grid>`,
+- **Components to compose.** `<c-card>` (header, body and footer parts), `<c-mvp.grid>`,
   `<c-join>`, `<c-button>`, `<c-badge>`, `<c-alert>`, `<c-icon>`, and
   `<c-mvp.page.list.empty>` for empty states. Alpine.js is already loaded by django-mvp's base
   template.

@@ -601,9 +601,10 @@ class TestURLsNotMounted:
         for region in account_navigation_regions(content):
             assert f">{stripe_contribution.group_label}<" not in region
 
-        # No card: its link would need a URL name that cannot reverse here.
+        # No card: its link would need a URL name that cannot reverse here. Other
+        # cards, django-mvp's own among them, may still link elsewhere.
         cards = account_center_cards_region(content)
-        assert "<a href" not in cards
+        assert "/account/billing/" not in cards
         for page in stripe_contribution.pages:
             assert f">{page.label}<" not in cards
 
