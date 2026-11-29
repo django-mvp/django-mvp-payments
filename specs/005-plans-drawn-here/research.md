@@ -122,7 +122,7 @@ safe return address               · 4, Django  · django.utils.http.url_has_all
 failure notices                   · 4, Django  · django.contrib.messages, rendered by mvp/base.html
 amount formatting                 · 2, repo    · mvp_payments.money.Money, <c-stripe.amount>
 frequency in words                · 2, repo    · CurrentSubscription.frequency_display
-card, grid, button, badge, join   · 3, package · django-mvp <c-mvp.card>, <c-mvp.grid>; daisy-cotton <c-button>, <c-badge>, <c-join>
+card, grid, button, badge, join   · 3, package · django-mvp <c-card>, <c-mvp.grid>; daisy-cotton <c-button>, <c-badge>, <c-join>
 empty states                      · 3, package · <c-mvp.page.list.empty>
 frequency switch                  · 5, browser · native radio inputs, Alpine x-model (bundled by django-mvp)
 public page view                  · 3, package · mvp.views.MVPTemplateView, page_view.html
