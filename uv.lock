@@ -674,7 +674,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "django", specifier = ">=5.2" },
-    { name = "django-mvp", specifier = ">=0.30.0" },
+    { name = "django-mvp", specifier = ">=0.30.0,<0.34" },
     { name = "stripe", marker = "extra == 'stripe-lite'", specifier = ">=16,<17" },
 ]
 provides-extras = ["stripe-lite"]
