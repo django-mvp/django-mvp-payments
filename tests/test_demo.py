@@ -112,7 +112,7 @@ class TestThemeSwitching:
 
     def test_the_sidebar_carries_the_configured_title(self, home_page):
         assert re.search(
-            r'<span class="mvp-sidebar-title[^"]*">django-mvp-payments</span>',
+            r'<span class="[^"]*\bmvp-sidebar-title\b[^"]*">django-mvp-payments</span>',
             home_page,
         )
 

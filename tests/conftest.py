@@ -29,8 +29,8 @@ def home_page(client, db):
 
 @pytest.fixture
 def sidebar_navigation(home_page):
-    start = home_page.index('aria-label="Main navigation"')
-    return home_page[start : home_page.index("</ul>", start)]
+    start = home_page.index('<nav aria-label="Main navigation"')
+    return home_page[start : home_page.index("</nav>", start)]
 
 
 @pytest.fixture
