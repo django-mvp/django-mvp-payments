@@ -187,6 +187,14 @@ MVP_CONFIG = {
             # page can be given the full width without losing its navigation.
             "collapse": "icons",
         },
+        "navbar": {
+            # The theme menu, which offers every theme in theme.choices. The
+            # default one-button theme cycle only steps light, dark and auto.
+            "actions": [
+                "mvp.actions.theme-controller",
+                "mvp.actions.language-switcher-modal",
+            ],
+        },
     },
     "theme": {
         # Several themes, so it can be seen that the components follow the site's theme.
