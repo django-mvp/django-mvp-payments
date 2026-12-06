@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Requires django-mvp 0.46, up from 0.45, and below 0.47.
+- The subscription card and the plan card draw their badges after the title in the card header's default slot, because django-mvp 0.46 removed the header's `badges` slot.
+
 ## [v0.2.2] - 2026-12-02
 
 ### Changed

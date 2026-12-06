@@ -187,6 +187,15 @@ MVP_CONFIG = {
             # page can be given the full width without losing its navigation.
             "collapse": "icons",
         },
+        "navbar": {
+            # The theme dropdown lists every theme by name, which a page
+            # showing several themes needs. The one-button cycle django-mvp
+            # draws by default only steps through light, dark and automatic.
+            "actions": [
+                "mvp.actions.theme-controller",
+                "mvp.actions.language-switcher-modal",
+            ],
+        },
     },
     "theme": {
         # Several themes, so it can be seen that the components follow the site's theme.
