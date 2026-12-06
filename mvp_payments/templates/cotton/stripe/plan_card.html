@@ -8,9 +8,7 @@
         class="h-full border-2 {% if price.id == plans.ready %}border-primary{% else %}border-base-100{% endif %}">
   <c-card.header title="{{ price.product.name }}">
     {% if price.id in plans.held %}
-      <c-slot name="badges">
-        <c-badge variant="primary" soft size="sm" text="{% translate 'Current' %}" title="{% translate 'You are subscribed to this plan' %}" />
-      </c-slot>
+      <c-badge variant="primary" soft size="sm" text="{% translate 'Current' %}" title="{% translate 'You are subscribed to this plan' %}" />
     {% endif %}
   </c-card.header>
   <c-card.body>
