@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Requires django-mvp 0.51, up from 0.50, and below 0.52.
+
 ## [v0.2.5] - 2026-12-12
 
 ### Changed
