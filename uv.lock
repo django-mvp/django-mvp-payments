@@ -695,7 +695,7 @@ wheels = [
 
 [[package]]
 name = "django-mvp-payments"
-version = "0.2.6"
+version = "0.2.7"
 source = { editable = "." }
 dependencies = [
     { name = "django" },
