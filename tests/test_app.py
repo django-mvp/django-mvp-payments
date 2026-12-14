@@ -135,7 +135,7 @@ class TestPackagedApp:
             and 'extra == "stripe-lite"' in str(Requirement(r).marker)
         ]
         assert [r.name for r in extra] == ["stripe"]
-        assert str(extra[0].specifier) == "<17,>=16"
+        assert str(extra[0].specifier) == "<18,>=16"
 
     def test_the_import_scan_reaches_every_module_this_feature_added(self) -> None:
         package = Path(mvp_payments.__file__).parent
