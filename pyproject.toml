@@ -172,3 +172,11 @@ DEP002 = ["django-mvp"]
 # MVP_COMPLIANCE_PERSONAL_DATA. Such a project has django-mvp-compliance
 # installed already, so declaring it here would only pull it into every other.
 DEP004 = ["mvp_compliance"]
+
+[tool.scriv]
+format = "md"
+fragment_directory = "changelog.d"
+categories = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"]
+md_header_level = "2"
+md_html_anchors = false
+entry_title_template = "[v{{ version }}] - {{ date.strftime('%Y-%m-%d') }}"
