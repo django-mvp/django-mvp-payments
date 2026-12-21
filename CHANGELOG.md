@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.2.8] - 2026-12-21
+
 ### Changed
 
 - The lock file, used for development and CI, moves to django-mvp 0.52.1 and django-cotton 2.10.0
