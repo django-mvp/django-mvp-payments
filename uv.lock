@@ -726,7 +726,7 @@ provides-extras = ["stripe-lite"]
 dev = [
     { name = "django-mvp-compliance", specifier = ">=0.5.0" },
     { name = "django-mvp-payments", extras = ["stripe-lite"] },
-    { name = "mvp-shared", extras = ["dev", "test"], git = "https://github.com/django-mvp/shared.git?tag=v0.7.0" },
+    { name = "mvp-shared", extras = ["dev", "test"], git = "https://github.com/django-mvp/shared.git?tag=v0.8.0" },
 ]
 
 [[package]]
@@ -1300,8 +1300,8 @@ wheels = [
 
 [[package]]
 name = "mvp-shared"
-version = "0.7.0"
-source = { git = "https://github.com/django-mvp/shared.git?tag=v0.7.0#9b55ba4d6c387eece72d817381f6f561578f4c92" }
+version = "0.8.0"
+source = { git = "https://github.com/django-mvp/shared.git?tag=v0.8.0#212109a53f9cc55c6cfbb4c8ea07ece9b05fabe3" }
 
 [package.optional-dependencies]
 dev = [
