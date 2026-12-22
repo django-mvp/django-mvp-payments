@@ -7,10 +7,9 @@ overriding this page's template, or placing one of these components elsewhere, r
 
 import re
 
-from django.utils import timezone
-
 from mvp_payments.money import Money
 from mvp_payments.namespaces.stripe_records import CurrentSubscription
+from tests.dates import PERIOD_END, PERIOD_START, as_displayed
 
 
 class TestAmount:
@@ -58,12 +57,14 @@ class TestSubscription:
         assert "every month" in html
 
     def test_renders_a_recorded_period(self, cotton_render):
-        now = timezone.now()
-        subscription = current_subscription(period_start=now, period_end=now)
+        subscription = current_subscription(
+            period_start=PERIOD_START, period_end=PERIOD_END
+        )
 
         html = cotton_render("stripe.subscription", subscription=subscription)
 
-        assert str(now.year) in html
+        assert as_displayed(PERIOD_START) in html
+        assert as_displayed(PERIOD_END) in html
 
     def test_an_unrecognised_status_renders_as_itself_with_no_special_variant(
         self, cotton_render
