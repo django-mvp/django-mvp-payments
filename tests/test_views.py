@@ -9,10 +9,10 @@ from django.db import connection
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import timezone
 
 from mvp_payments.namespaces.stripe import stripe_contribution
 from mvp_payments.views import SubscriptionPageView
+from tests.dates import PERIOD_END, PERIOD_START, as_displayed
 from tests.factories import (
     StripeCustomerFactory,
     StripeSubscriptionFactory,
@@ -627,15 +627,16 @@ class TestSubscriptionPage:
         assert "every month" in content
 
     def test_a_recorded_period_appears(self, subscribed_client, stripe_subscription):
-        stripe_subscription.current_period_start = timezone.now()
-        stripe_subscription.current_period_end = timezone.now()
+        stripe_subscription.current_period_start = PERIOD_START
+        stripe_subscription.current_period_end = PERIOD_END
         stripe_subscription.save()
 
         content = subscribed_client.get(
             reverse("payments:stripe-subscription")
         ).content.decode()
 
-        assert str(stripe_subscription.current_period_start.year) in content
+        assert as_displayed(PERIOD_START) in content
+        assert as_displayed(PERIOD_END) in content
 
     def test_a_subscription_with_no_period_recorded_still_renders_the_rest(
         self, subscribed_client, stripe_subscription
@@ -903,15 +904,15 @@ class TestNoCurrentSubscription:
     def test_a_person_whose_subscription_has_finished_is_told_there_is_none(
         self, user, client_for, status
     ):
-        ended_subscription = StripeSubscriptionFactory(
+        StripeSubscriptionFactory(
             customer__user=user,
             status=status,
             product_name="Nobody's Plan Anymore",
             amount=999999,
             currency="gbp",
             interval="year",
-            current_period_start=timezone.now(),
-            current_period_end=timezone.now(),
+            current_period_start=PERIOD_START,
+            current_period_end=PERIOD_END,
         )
 
         client = client_for(user)
@@ -924,7 +925,8 @@ class TestNoCurrentSubscription:
         assert "9,999.99 GBP" not in content
         assert "every year" not in content
         assert status not in content
-        assert str(ended_subscription.current_period_start.year) not in content
+        assert as_displayed(PERIOD_START) not in content
+        assert as_displayed(PERIOD_END) not in content
         assert "data-mvp-payments-portal-link" not in content
 
     @pytest.mark.parametrize("status", ["past_due", "unpaid", "incomplete", "paused"])
