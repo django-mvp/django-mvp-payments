@@ -29,6 +29,13 @@ class TestAppOrder:
         assert [finding.id for finding in found] == ["mvp_payments.W001"]
         assert "mvp_payments" in found[0].hint
 
+    def test_a_project_without_mvp_has_no_order_to_get_wrong(self, settings):
+        settings.INSTALLED_APPS = [
+            name for name in settings.INSTALLED_APPS if name != "mvp"
+        ]
+
+        assert check_app_order(None) == []
+
 
 @pytest.mark.urls("tests.urls_without_payments")
 class TestUrlsAreMounted:

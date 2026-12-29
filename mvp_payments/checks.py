@@ -26,7 +26,7 @@ def check_app_order(app_configs: Any, **kwargs: Any) -> list[CheckMessage]:
         One warning when ``mvp`` comes before ``mvp_payments``.
     """
     names = [config.name for config in apps.get_app_configs()]
-    if "mvp" not in names or names.index("mvp") < names.index("mvp_payments"):
+    if "mvp" in names and names.index("mvp") < names.index("mvp_payments"):
         return [
             checks.Warning(
                 _(

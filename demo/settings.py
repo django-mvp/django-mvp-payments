@@ -51,10 +51,8 @@ SECRET_KEY = DEV_ENV.get("DEMO_SECRET_KEY") or "django-insecure-demo-project-onl
 
 DEBUG = True
 
-# Only this machine, unless `demo/.env` lists more, comma separated. The demo signs in
-# with published passwords and shows tracebacks, so anyone who can reach it must be
-# somebody the contributor chose. To reach it by hostname, set DEMO_ALLOWED_HOSTS
-# there.
+# Only this machine, unless `demo/.env` sets DEMO_ALLOWED_HOSTS, comma separated: the demo
+# signs in with published passwords and shows tracebacks.
 ALLOWED_HOSTS = [
     host.strip()
     for host in (
