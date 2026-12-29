@@ -84,14 +84,9 @@ does not own.
 
 ## Where this leaves the roadmap
 
-The roadmap item this feature comes from, R2, is one of five under the first release gate, and R5,
-reaching the provider's billing management, is now substantially delivered here. The
-maintainer's floor for this page included the portal handoff, so splitting it back out would mean
-shipping a page that deliberately withholds its most useful link for several weeks.
-
-R5 is rewritten to whatever remains of it, or retired, rather than left in the roadmap describing
-work this feature has done. That is a roadmap change and it is recorded here because this feature
-is what caused it.
+This feature is part of R2, the first backend. It includes the handoff to the provider's billing
+portal, because the maintainer's floor for this page included it, and splitting it out would have
+meant shipping a page that deliberately withholds its most useful link for several weeks.
 
 ## D1 — "Current" is read from the backend's own property, not from a status filter of ours
 

@@ -4,11 +4,11 @@
 
 **Created**: 2026-09-21
 
-**Status**: Draft
+**Status**: Delivered
 
-**Serves**: G4 (whatever the installed backend can do, there is a page for it), G1 (adding a backend to a project takes minimal setup and no page-building)
+**Serves**: G1 (a project using a supported payment provider gets that provider's pages, looking like the rest of its django-mvp site, without building them)
 
-**Roadmap**: R2 — A person can see where they stand
+**Roadmap**: R2 — The first backend: the package's own Stripe app
 
 **Issue**: #16
 

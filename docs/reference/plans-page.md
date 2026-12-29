@@ -57,12 +57,13 @@ Each card ends in one control, which depends on who is looking:
 
 | Reader | Control |
 |---|---|
-| Not signed in | A link to `login_url` with `next` set to this page, `?plan=<price id>` and the card's anchor, so signing in lands on the plan they picked |
+| Not signed in | A link to the price's `sign_in_url`: `login_url` with `next` set to this page, `?plan=<price id>` and the card's anchor, so signing in lands on the plan they picked. A `LOGIN_URL` that has a query of its own keeps it |
 | Signed in | A form that posts `price` and `return_to` to [`CheckoutView`](stripe-app.md), which sends them to Stripe's checkout page |
 | Holds the plan | A link to the user subscriptions page. A plan whose subscription has ended is offered again |
 
 The picked plan's billing frequency is selected when the page opens and its card is the target of
-the anchor. Every control is named for its plan, by text only a screen reader hears, and is
+the anchor. The card carries the words "Your choice", and its button's text for a screen reader says
+so too, since a coloured border alone is not seen by everyone. Every control is named for its plan, by text only a screen reader hears, and is
 described by the note under the cards that payment is taken on Stripe's checkout page. A checkout
 that cannot start returns the reader to this page with a message above it.
 
@@ -115,7 +116,9 @@ below returns the same dictionary for any template.
 : The plans on offer, as the catalogue returns them: Stripe prices with `id`, `unit_amount`,
   `currency`, `recurring` (`interval`, `interval_count`) and the product expanded under
   `product` (`id`, `name`, `description`, `marketing_features`). An empty list when nothing is on
-  offer, and `None` when Stripe could not be read.
+  offer, and `None` when Stripe could not be read. Each also carries `sign_in_url`, built by
+  `PlanChoices.sign_in_url(return_to, price_id)` with Django's `redirect_to_login`, where a visitor
+  who is not signed in is sent to choose it.
 
 `intervals`
 : The distinct billing frequencies among the prices, shortest first, each a dictionary with a
@@ -135,7 +138,9 @@ below returns the same dictionary for any template.
 : Whether the reader is signed in.
 
 `login_url`, `checkout_url`, `subscriptions_url`
-: The project's sign-in address, the checkout address and the user subscriptions page.
+: The project's sign-in address, the checkout address and the user subscriptions page. A template of
+  your own that builds a sign-in link from `login_url` keeps working, though a price's
+  `sign_in_url` is the safer link, since `login_url` may carry a query of its own.
 
 `return_to`
 : The path of the page the plans are on, so signing in and a cancelled checkout come back to it.
@@ -156,10 +161,12 @@ Load `mvp_payments` to use them.
 
 `price|price_frequency`
 : How often a price bills in words, such as "every month" or "every 3 months". An interval this
-  package does not recognise is shown as itself, such as `quarter_1`, never dropped.
+  package does not recognise is shown as itself, such as `quarter_1`, never dropped. The wording
+  is `mvp_payments.money.frequency_words(interval, interval_count)`.
 
 `price|price_interval`
-: A price's frequency key, such as `month_1`, the value the switch selects.
+: A price's frequency key, such as `month_1`, the value the switch selects. It is
+  `mvp_payments.money.interval_key(interval, interval_count)`.
 
 ```html
 {% load mvp_payments %}
@@ -172,6 +179,8 @@ Load `mvp_payments` to use them.
 ### Placing the plans on a page of your own
 
 Use the tag and the `<c-stripe.plans>` component in any template whose context carries `request`.
+The tag raises `ImproperlyConfigured`, naming `django.template.context_processors.request`, when
+the context holds none.
 No view of your own is needed, and nothing calls Stripe from your project:
 
 ```html

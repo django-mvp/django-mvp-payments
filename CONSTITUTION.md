@@ -136,14 +136,14 @@ The package has two kinds of part, and the rules differ between them.
   a product or a price clears it, and it also expires on its own.
 - **The provider is the source of truth.** A provider app keeps the smallest local copy that lets
   a page show a person where they stand and lets the host project ask whether someone is
-  subscribed: who the provider's customer is, a person or an organisation, and that customer's
-  subscription with its status, price, quantity and period. It adds nothing the provider did not
-  say. Where the copy and the provider
+  subscribed: who the provider's customer is, which is a user's today and an organisation's once
+  [ADR 0016](docs/adr/0016-an-organisations-places-are-its-subscriptions-quantity.md) is built, and that customer's subscription with its status, price and period, and
+  its quantity once that ADR is built. It adds nothing the provider did not say. Where the copy and the provider
   disagree, the provider is right and the copy is refreshed.
 - **Local records change only from the provider.** A record is written when the provider reports
   something, never by hand and never as a guess about what the provider will do. Any admin a
   provider app ships is read-only.
-- **Except who holds an organisation's places.** Where an organisation's subscription pays for a
+- **Except who holds an organisation's places, once [ADR 0016](docs/adr/0016-an-organisations-places-are-its-subscriptions-quantity.md) is built.** Where an organisation's subscription pays for a
   number of places, which of its members hold them is the one record the provider does not keep.
   The organisation's owner or admins give and take back places, and a member can take a free one
   with a code the organisation handed out. The number of places is the subscription's quantity
@@ -162,10 +162,11 @@ The package has two kinds of part, and the rules differ between them.
 - **No payment logic.** What a subscription costs, when a trial ends, what a proration comes to
   and whether a card is about to expire are the provider's to decide, and the package only shows
   the answer. Whether a subscribed person may see a page is the host project's decision, made in
-  its own views. A provider app can answer "is this person subscribed?", counting a place an
-  organisation pays for. It never decides what that grants. Rewarding a referral is the host
-  project's too: a provider app says when a referred person first subscribes, and never writes to
-  a customer's balance or issues a credit itself.
+  its own views. A provider app can answer "is this person subscribed?", and once [ADR 0016](docs/adr/0016-an-organisations-places-are-its-subscriptions-quantity.md) is built
+  it counts a place an organisation pays for. It never decides what that grants. Rewarding a
+  referral is the host project's too: once [ADR 0017](docs/adr/0017-the-package-records-referrals-and-the-project-rewards-them.md) is built, a provider app says
+  when a referred person first subscribes, and never writes to a customer's balance or issues a
+  credit itself.
 - **No card details, ever.** A card number is typed into the provider's own iframe or on the
   provider's own page, never into markup written here.
 - **Secret keys stay in settings.** A provider app reads its API key and webhook signing secret
@@ -189,10 +190,11 @@ provider's own SDK is a dependency of its provider app only: it is declared in t
 `stripe-lite` for `mvp_payments.stripe`, and imported nowhere outside that app. A project that installs the package without the extra gets the interface and
 no provider library. `tests/test_app.py` asserts the dependency list for this reason.
 
-Packages a provider app uses for something other than payment, such as django-organizations for
-an organisation's places and pinax-referrals for referrals, are declared in extras of their own and
-imported only where those features are. A project that installs neither gets a provider app that
-works as before.
+Once the organisation and referral features are built, the packages a provider app uses for
+something other than payment, django-organizations for an organisation's places and pinax-referrals
+for referrals, are declared in extras of their own and imported only where those features are. A
+project that installs neither gets a provider app that works as before. Today `pyproject.toml`
+declares one extra, `stripe-lite`.
 
 A third-party package that wants pages that look like the rest of a django-mvp site ships its own
 templates built from this package's components. It does not become a dependency, and this package
@@ -244,7 +246,7 @@ refused.
 ### Article XIV — One namespace per backend, and no interface across them
 
 A backend is chosen by the template author, per component, by picking a namespace. The namespace
-names the backend: `<c-stripe.plan-grid>` belongs to `mvp_payments.stripe`. A second backend gets
+names the backend: `<c-stripe.plans>` belongs to `mvp_payments.stripe`. A second backend gets
 its own namespace next to the first rather than underneath it.
 
 There is no neutral component that renders through a configurable backend, and adding one is a

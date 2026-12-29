@@ -121,10 +121,9 @@ class Contribution:
         The address a reader sees carries no backend name. Collision safety
         lives in the URL *name*, which does carry the namespace (ADR 0002).
 
-        Every page is routed, including one kept out of the navigation. The
-        view is handed this contribution as well as its own page, which is
-        how a page addresses a sibling without a second copy of the URL-name
-        format living in a template.
+        Every page is routed. The view is handed this contribution as well as
+        its own page, which is how a page addresses a sibling without a
+        second copy of the URL-name format living in a template.
 
         Returns:
             One URL pattern per page.
@@ -156,7 +155,7 @@ class Contribution:
         raise LookupError(f"{self.namespace} declares no page with slug {slug!r}")
 
     def register(self) -> None:
-        """Add this namespace's group, holding one entry per navigated page.
+        """Add this namespace's group, holding one entry per page.
 
         One labelled group rather than a run of entries at the top level,
         because the Account Center is shared with whatever else a project

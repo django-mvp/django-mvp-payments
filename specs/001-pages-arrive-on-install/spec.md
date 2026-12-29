@@ -4,11 +4,11 @@
 
 **Created**: 2026-09-21
 
-**Status**: Draft
+**Status**: Delivered
 
-**Serves**: G1 (adding a backend to a project takes minimal setup and no page-building), G3 (one backend's pages never affect another's)
+**Serves**: G1 (a project using a supported payment provider gets that provider's pages, looking like the rest of its django-mvp site, without building them), G3 (more than one payment provider is supported, each one's pages unaffected by another's)
 
-**Roadmap**: R1 — Pages that arrive on their own
+**Roadmap**: R2 — The first backend: the package's own Stripe app
 
 **Issue**: #6
 
@@ -262,7 +262,7 @@ The last three apply across every story rather than to any one of them.
 ## Assumptions
 
 - The pages this feature contributes arrive before they have content. Each one is filled by a later
-  roadmap item: the user subscriptions page by R2 and the plans page by R3. Managing a subscription is
+  roadmap item: the user subscriptions page and the plans page, both within R2. Managing a subscription is
   reached from the user subscriptions page through the provider's own portal, not through a page of
   its own.
 - The demo project installs the Stripe app, and its pages are what the demo shows. The provider's

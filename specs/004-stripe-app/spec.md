@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-21
 
-**Status**: Draft
+**Status**: Delivered
 
 **Serves**: G2 (at least one payment provider is supported, with the records behind its pages kept by this package)
 

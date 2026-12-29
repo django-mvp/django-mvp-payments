@@ -12,7 +12,12 @@ To set it up, see [how to install the Stripe app](../how-to/install-the-stripe-a
 
 ## Settings
 
-Every setting lives in the `MVP_PAYMENTS` dictionary and is read only from there.
+Every setting lives in the `MVP_PAYMENTS` dictionary and is read only from there. The app reads
+it in one place, `mvp_payments.stripe.conf`, whose `configured()` returns the dictionary as the
+project set it (and raises `ImproperlyConfigured` when it is not a dictionary), whose `get(name)`
+returns one setting or its default, and whose `is_seconds(value)` says whether a value is a whole
+number of seconds above zero. A key the app does not read is warned about by a
+[system check](#system-checks), so a misspelt one is not silently ignored.
 
 `STRIPE_SECRET_KEY`
 : Your Stripe secret key, `sk_...` or `rk_...`. Required. Every call the app makes to Stripe is
@@ -24,13 +29,15 @@ Every setting lives in the `MVP_PAYMENTS` dictionary and is read only from there
 
 `STRIPE_CATALOGUE_TIMEOUT`
 : How many seconds the list of plans read from Stripe is kept in your project's cache. Optional,
-  `3600` (an hour) when not set. See [The catalogue](#the-catalogue).
+  `3600` (an hour) when not set. A whole number above zero: the plans are never kept for ever. See
+  [The catalogue](#the-catalogue).
 
 `STRIPE_TIMEOUT`
-: How many seconds one request to Stripe may take before the app gives up on it. Optional, `10`
-  when not set. A request that times out, cannot connect or meets an error on Stripe's side is
-  tried twice more before the app reports it as a failure. Stripe answers every call the app makes
-  in well under a second, and a worker left waiting is one a page cannot use.
+: How many seconds one attempt at a request to Stripe may take. Optional, `10` when not set, and a
+  whole number above zero. An attempt that times out, cannot connect or meets an error on Stripe's
+  side is tried twice more before the app reports a failure, so a Stripe that does not answer holds
+  a worker for about three times this long. Stripe answers every call the app makes in well under a
+  second, and a worker left waiting is one a page cannot use.
 
 Neither secret value appears in a template, a log message or an error page. The webhook marks the
 signing secret as sensitive, and building the Stripe client marks both secrets as sensitive, so an
@@ -51,9 +58,22 @@ at info and debug level, so leave that logger above those levels in production.
 |---|---|
 | `mvp_payments_stripe.E001` | `MVP_PAYMENTS["STRIPE_SECRET_KEY"]` is missing or empty |
 | `mvp_payments_stripe.E002` | `MVP_PAYMENTS["STRIPE_WEBHOOK_SECRET"]` is missing or empty |
-| `mvp_payments_stripe.W001` | `CACHES["default"]` is Django's dummy cache, so the catalogue is never kept and every view of the plans page asks Stripe |
+| `mvp_payments_stripe.E003` | `MVP_PAYMENTS` is not a dictionary |
+| `mvp_payments_stripe.E004` | `STRIPE_TIMEOUT` or `STRIPE_CATALOGUE_TIMEOUT` is not a whole number of seconds above zero |
+| `mvp_payments_stripe.W001` | `CACHES["default"]` is Django's dummy cache. The catalogue is never kept and every view of the plans page asks Stripe, the rate limits cannot count and so refuse every checkout and portal request, and the pause on the return from Stripe never holds |
+| `mvp_payments_stripe.W002` | `MVP_PAYMENTS` has a key the app does not read. The message names the nearest setting when there is one |
+| `mvp_payments_stripe.W003` | `CACHES["default"]` is a local-memory cache. Each process keeps its own copy of the catalogue, its own rate-limit counts and its own return pause, so a change to the plans that Stripe reports reaches only the worker that heard of it. It suits a single process only: use a cache every worker shares |
 
-A message names the setting. It never prints a value.
+A message names the setting. It never prints a value. The checks carry the tag
+`mvp_payments_stripe`, and the cache checks Django's `caches` tag, so
+`python manage.py check --tag mvp_payments_stripe` runs them alone.
+
+Installing the app without Stripe's package fails when Django loads it, with an
+`ImproperlyConfigured` that names the extra to install:
+`pip install "django-mvp-payments[stripe-lite]"`.
+
+Two checks of the package itself, `mvp_payments.W001` and `mvp_payments.E001`, are described in
+[the README](../../README.md#install).
 
 ## The Stripe API version
 
@@ -110,14 +130,24 @@ Records change only from what Stripe reports. Nothing here is edited by hand.
 them in Django's default cache, under the key `mvp_payments_stripe:catalogue`. Nothing is stored in
 the database. Your project's default cache decides how widely the list is shared: a local-memory
 cache keeps one copy per process, and a shared cache (Redis, Memcached, a database or file cache)
-keeps one copy for all of them.
+keeps one copy for all of them. The same cache holds each person's rate-limit counts and the pause
+on the return from Stripe, so a cache that keeps nothing or keeps a copy per process changes
+those too.
 
 The list is forgotten when `STRIPE_CATALOGUE_TIMEOUT` seconds have passed, when a verified
 `product.*` or `price.*` webhook arrives, and when `stripe_sync` runs. The webhook and the command
 run in their own processes, so they reach the page only through a cache the processes share. With a
 local-memory or dummy cache, a change in Stripe's dashboard shows when each process's copy expires.
 A dummy cache keeps nothing at all, so every view of the plans page asks Stripe, and the
-`mvp_payments_stripe.W001` check warns about it.
+`mvp_payments_stripe.W001` check warns about it. The `mvp_payments_stripe.W003` check warns about a
+local-memory cache, which suits a single process only.
+
+A webhook can arrive while the list is being read. `Catalogue.clear()` raises a count kept in the
+cache, `Catalogue.GENERATION_KEY`, and a read that began before it finishes without keeping what
+it read, so the plans page never shows a change as undone for an hour. When the list expires, one
+worker at a time reads Stripe again, holding `Catalogue.LOCK_KEY` for at most
+`Catalogue.LOCK_TIMEOUT` seconds, while the others keep showing the last list read, kept under
+`Catalogue.STALE_KEY` for that long beyond the expiry.
 
 A price is on offer when it is active, recurring, billed per unit with a fixed amount, licensed
 (not metered), and its product is active. Tiered, metered, one-off and no-amount prices are left
@@ -131,11 +161,16 @@ out, because a page cannot show one honest amount for them.
   for 60 seconds under the same key, so an outage does not hold a worker on every request. The
   log names the kind of error and never Stripe's message.
 
+`Catalogue.cached()`
+: The prices the cache holds now, or none, and never a request to Stripe. A sync uses it to name
+  products.
+
 `Catalogue.price(price_id)`
 : The price on offer with that id, or `None`.
 
 `Catalogue.clear()`
-: Forgets the list and any remembered failure, so the next read asks Stripe.
+: Forgets the list and any remembered failure, so the next read asks Stripe, and makes a read that
+  is still under way discard what it reads.
 
 `Catalogue.timeout()`
 : The seconds a list is kept, from `STRIPE_CATALOGUE_TIMEOUT`.
@@ -178,7 +213,10 @@ lets a user see is for your views to decide. See
 ## `Customer.sync()`
 
 Every record is written by one method, `Customer.sync()`. It asks Stripe for the customer and for
-all of the customer's subscriptions, whatever their status, and writes what comes back:
+all of the customer's subscriptions, whatever their status, and writes what comes back. Stripe is
+asked first, with no database lock or transaction held, so a slow Stripe never leaves a connection
+idle in a transaction. Then the customer's row is locked, the subscriptions are listed once more
+and written, so the later of two syncs writes the newer state:
 
 - A subscription Stripe returns is created, or updated in place by its Stripe identifier. Running
   `sync()` again with nothing changed at Stripe leaves the same rows.
@@ -188,13 +226,19 @@ all of the customer's subscriptions, whatever their status, and writes what come
 - A subscription Stripe reports as ended stays, with the status Stripe gave it.
 - A customer Stripe reports as deleted, or no longer has, is deleted here with its subscriptions.
   Nothing is changed on Stripe.
-- A product's name is fetched from Stripe once per product, since Stripe will not include it in
-  the subscription list.
+- A product's name comes from the cached catalogue when it holds the product, and is fetched from
+  Stripe, once per product, for any other, since Stripe will not include it in the subscription
+  list. The name is read each time the customer is synced, so a product renamed at Stripe reaches an
+  existing subscription the next time its customer syncs: a webhook for the product clears the
+  catalogue, not the subscriptions' names.
+- A subscription that lacks a field the app reads is logged, naming its identifier and the kind of
+  problem and nothing else, and left as it was. The customer's other subscriptions are still
+  written, and the webhook answers 200, since Stripe sending the event again would change nothing.
 - Any other error from Stripe, including Stripe being unreachable, is raised and leaves the
   records as they were.
 
-The customer's row is locked while it runs, so two syncs of one customer take turns and the
-later one writes the newer state.
+`Customer.sync()` names its Stripe-facing locals as sensitive, so an error report built while it
+runs never shows a customer's details.
 
 ```python
 from mvp_payments.stripe.models import Customer
@@ -236,7 +280,8 @@ not offered. Whether a staff user sees them at all follows Django's view permiss
 Subscriptions are listed with their Stripe ID, user, status, product name and period end. Filter
 them by status, and search by the user's username or email address, the subscription's Stripe ID
 or the customer's. A subscription's page shows the user, both Stripe identifiers, the status
-exactly as stored, the price identifier, the amount with its currency (`1,500 JPY` for a
+by its label (as Stripe sent it, when this version has no label for it), the price identifier, the
+amount with its currency (`1,500 JPY` for a
 zero-decimal price, `20.00 USD` for two decimals), the billing interval, the period and whether
 it cancels at its end. Customers are listed with their user, Stripe ID and creation time, and
 searched the same way.
@@ -278,8 +323,8 @@ this package.
   `status`, `amount`, `currency`, `interval`, `interval_count`, `current_period_start`,
   `current_period_end`, `cancel_at_period_end` and `ended_at`.
 
-Both kinds' `erase(user)` calls `Customer.erase()` on the person's customer, so deleting an
-account deletes the customer at Stripe and fails as a whole when Stripe does not. See
+Both kinds' `erase(user)` calls `erase_customers(user)`, which calls `Customer.erase()` on the
+person's customer, so deleting an account deletes the customer at Stripe and fails as a whole when Stripe does not. See
 [how to include a person's Stripe records in their data copy and account
 deletion](../how-to/declare-the-stripe-records-to-django-mvp-compliance.md).
 
@@ -318,8 +363,9 @@ returns the customer to sync, or `None`. It returns `None`, and records nothing,
   for another user. Both cases are logged as errors naming the identifiers and nothing else.
 
 A user who subscribes again keeps the same customer, and the new subscription is recorded beside
-the old one. The webhook and the return view can both tie the same first purchase at once. Whichever
-records the customer second gets the row the first recorded.
+the old one. Two deliveries of the same event can tie the same first purchase at once. Whichever records the
+customer second gets the row the first recorded. The webhook does this before it syncs and outside
+any transaction, since it asks Stripe.
 
 ## Handoffs to Stripe's own pages
 
@@ -341,12 +387,14 @@ billing-portal session for the person's customer, which a script follows. They a
 | Answer | When |
 |---|---|
 | 200 | A portal session was created |
+| 302 | The person is not signed in. They are sent to sign in and Stripe is not asked |
+| 405 | The request is not a POST |
 | 409 | The person has no Stripe customer, or, for the plan switch, nothing subscribed. Stripe is not asked and nothing is created |
 | 429 | The person has opened the portal or the plan switch ten times in the current minute, the two counted together. Stripe is not asked |
 | 502 | Stripe could not be asked or refused. The log names the kind of error and never Stripe's message |
 
 `CheckoutView` is where a plan's Choose button posts, with the `price` chosen and a `return_to`
-path on your site. It needs a signed-in person, answers only a POST, and keeps Django's CSRF check.
+on your site. It needs a signed-in person, starts a checkout only for a POST, and keeps Django's CSRF check.
 It checks the price against the catalogue, then calls `Customer.start_checkout()` and redirects the
 reader to Stripe's checkout page. The session is a subscription for the price, with promotion codes
 allowed and the person's signed reference attached. It is always for the person's own Stripe
@@ -357,27 +405,37 @@ by one person race, the customer the app did not record is deleted at Stripe str
 the customer, the app deletes its local copy, makes a new one and asks for the session again.
 
 Whatever stops the checkout, the reader goes back to `return_to` with a message that
-`mvp/base.html` shows above the page. A `return_to` that is not a path on your site is replaced by
-the plans page.
+`mvp/base.html` shows above the page. A `return_to` may be a path on your site or an absolute address
+on the same host. Anything else is replaced by the plans page, and so is a `return_to` the project
+has no plans page to return to: the reader then goes to `/`.
+
+A person who is not signed in, because their session ended before they pressed Choose, is sent
+to sign in and then back to `return_to` with `?plan=<price>#<price>`, which selects the plan they
+chose. A GET on the checkout address, from a bookmark or a reload, redirects to the plans page
+whoever asks and asks Stripe nothing.
 
 | Case | What the reader gets |
 |---|---|
+| The person is not signed in (POST) | A redirect to sign in, then back to the plan chosen |
+| The person is not signed in or signed in (GET) | A redirect to the plans page. Stripe is not asked |
 | The catalogue cannot be read | An error message |
 | The price is not on offer, or was not sent | A warning that the plan is no longer on offer |
 | The person already holds the price | A redirect to the user subscriptions page |
-| The person has started ten checkouts in the current minute | A warning to wait a moment. Stripe is not asked |
+| The person has started ten checkouts in the current minute, or the cache keeps nothing and cannot count | A warning to wait a moment. Stripe is not asked |
 | Stripe refuses or cannot be reached | An error message. The log names the kind of error and never Stripe's message |
 
 `Customer.start_checkout(user, price_id, success_url, cancel_url)` returns the address of the
 Checkout Session and raises `stripe.StripeError` when Stripe cannot be asked. The view builds
 `success_url` from the return view's absolute address with `?session_id={CHECKOUT_SESSION_ID}`
-appended, so Stripe fills the session's id in.
+appended, so Stripe fills the session's id in. The return view only reads the id's presence: it
+is how a return from checkout is told from a return from the portal.
 
 Each of these creates something at Stripe for whoever posts, so each counts one person's requests
 in the project's default cache and refuses them past ten a minute. CSRF keeps another site from
 posting, but not the person themselves, and one account posting in a loop would otherwise spend
 the Stripe account's rate limit for everyone. A shared cache counts across processes, a
-local-memory one per process. The limits are `CheckoutView.rate_limit` and
+local-memory one per process. A cache that stores nothing, such as the dummy cache, cannot count,
+so `RateLimit.allows()` refuses every request and logs why. The limits are `CheckoutView.rate_limit` and
 `BillingPortalView.rate_limit`, each a `mvp_payments.stripe.limits.RateLimit`, which a subclass can
 replace. A run of new accounts is not something one person's limit can stop: throttle sign-up for
 that.
@@ -387,18 +445,15 @@ person's subscription, or the portal's home when they have several. Both send th
 through the return view.
 
 `BillingReturnView` runs `Customer.sync()` for the signed-in person's customer, so a change made in
-the portal is already recorded, and redirects to the user subscriptions page with `?returned=1`. It
-redirects whatever happens: a person with no customer and no `session_id` is not sent to Stripe,
-and a Stripe failure is logged and leaves the page to wait for the webhook. It asks Stripe at most
-once per person every `BillingReturnView.REFRESH_PAUSE` seconds (ten). Any page can make a browser
+the portal is already recorded, and redirects to the user subscriptions page. A return from checkout,
+which carries `session_id`, redirects with `?returned=1`, so the page waits for the payment to arrive.
+A return from the portal or a plan switch redirects to the plain page: a change there may leave
+nothing current, and no payment is awaited. It redirects whatever happens: a person with no customer
+is not sent to Stripe, and a Stripe failure is logged and leaves the page to wait for the webhook.
+It asks Stripe at most once per person every `BillingReturnView.REFRESH_PAUSE` seconds (ten). Any page can make a browser
 load it, and without the pause one account could spend the Stripe account's rate limit for
 everyone. A return inside the pause redirects straight away and leaves the update to the webhook. A development server,
 which Stripe cannot reach, relies on this to show a change at once.
-
-Checkout sends the reader back here with `?session_id=` set to the Checkout Session. When the
-person has no customer yet, the view ties the purchase to them with `Customer.from_checkout()`
-before it syncs, so a first purchase shows at once and does not wait for the webhook. A session
-made for another person ties nothing to this one.
 
 The views are classes with hooks `is_offered(customer)` and `get_flow_data(customer, return_url)`,
 so a project can subclass them.
@@ -450,7 +505,7 @@ nothing. The clearing reaches the plans page only when the cache is shared acros
 |---|---|
 | 400 | The signature is missing, wrong or expired, or the body is not a Stripe event |
 | 500 | Stripe could not be asked, or `STRIPE_WEBHOOK_SECRET` is not set. Stripe sends the event again, and no record has changed |
-| 200 | Everything else, including an event type the app does not keep and a customer that was never tied to a user |
+| 200 | Everything else, including an event type the app does not keep, a customer that was never tied to a user, and a subscription of a shape the app cannot read, which is logged |
 
 Every answer has an empty body.
 
@@ -463,13 +518,21 @@ undescribed.
 : `None` in normal use, so the app builds the SDK's `RequestsClient` with the configured timeout. A
   test sets it to a `stripe.HTTPClient` of its own to keep requests off the network.
 
-`mvp_payments.stripe.client.TIMEOUT` and `MAX_NETWORK_RETRIES`
-: The timeout used when `STRIPE_TIMEOUT` is not set, ten seconds, and the two retries every request
-  gets.
+`mvp_payments.stripe.conf.TIMEOUT` and `CATALOGUE_TIMEOUT`
+: The seconds used when `STRIPE_TIMEOUT` or `STRIPE_CATALOGUE_TIMEOUT` is not set: ten, and an hour.
+
+`mvp_payments.stripe.client.MAX_NETWORK_RETRIES`
+: The two retries every request gets.
+
+`mvp_payments.stripe.client.is_missing(error)`
+: Whether a Stripe error says the thing asked about does not exist.
 
 `mvp_payments.stripe.limits.RateLimit(name, limit, seconds)`
 : Counts one person's requests in fixed windows of `seconds`. `allows(user)` counts the request and
   says whether it is within `limit`.
+
+`mvp_payments.stripe.personal_data.erase_customers(user)`
+: Deletes the person's customer at Stripe and here, which both personal-data kinds' `erase()` call.
 
 `mvp_payments.stripe.models.from_epoch(seconds)`
 : Turns a Stripe timestamp in epoch seconds into an aware UTC datetime, or `None` when Stripe

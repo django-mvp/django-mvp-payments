@@ -83,13 +83,12 @@ Releases run through the shared release flow, never by hand and never by pushing
 
 `pyproject.toml` holds the version and is the single source of truth for all three steps.
 
-Nothing has been released. Two things are needed before the first release: a PyPI trusted publisher
-for this project pointed at `publish.yml`, and a `RELEASE_TOKEN` that can write to this repository.
+Releases are published to PyPI through the trusted publisher bound to `publish.yml`, using a
+`RELEASE_TOKEN` that can write to this repository. CHANGELOG.md records each one.
 
-**Tag Release skips a version with no matching CHANGELOG section**, which is what keeps the seed
-version from being cut as a release. Leave the scaffold version under `## [Unreleased]` until
-Prepare Release promotes it — writing a `## [0.0.1]` heading by hand makes the next push to
-`pyproject.toml` tag and release it.
+**Tag Release skips a version with no matching CHANGELOG section.** Only Prepare Release writes
+that section, from the entries in `changelog.d/`, so never write a version heading by hand:
+doing it makes the next push to `pyproject.toml` tag and release that version.
 
 ## Agent skills
 
@@ -109,7 +108,7 @@ See `docs/agents/domain.md`.
 
 ### CI checks
 
-CI runs from the shared reusable workflows in `django-mvp/shared`, pinned at `v0.4.1`. Because
+CI runs from the shared reusable workflows in `django-mvp/shared`, pinned at `v0.8.0`. Because
 they are called rather than inlined, those status checks carry their caller job as a prefix.
 The required checks are:
 

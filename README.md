@@ -30,7 +30,7 @@ build and route them.
 
 ## Status
 
-Version 0.0.1. The `stripe` namespace contributes one entry to the Account Center, Subscription,
+Alpha. The `stripe` namespace contributes one entry to the Account Center, Subscription,
 under a Billing group. That page shows a signed-in person every subscription they currently hold,
 the way to switch plans, and the way through to Stripe's billing portal. The plans page it leads
 to is a public page of its own. It draws every recurring price in your Stripe account, with each
@@ -41,7 +41,7 @@ nothing on offer. Nothing here is stable.
 
 - Python 3.12+
 - Django 5.2, 6.0 or 6.1
-- django-mvp 0.30.0+
+- django-mvp 0.51 or later, before 0.54
 - For Stripe, the `stripe-lite` extra and a Stripe account
 
 ## Install
@@ -62,7 +62,9 @@ INSTALLED_APPS = [
 
 That order is load-bearing, not a style choice: this package ships its own copy of
 `mvp/account/overview.html` and extends the name from inside it, which only resolves when this
-application is found first.
+application is found first. With the order the other way round the card disappears without an
+error, so a system check, `mvp_payments.W001`, warns about it and says to move this application
+above `mvp`.
 
 Then mount its URLs wherever you like:
 
@@ -87,6 +89,10 @@ urlpatterns = [
     path("plans/", include("mvp_payments.plans_urls")),
 ]
 ```
+
+A page that needs an address the project never mounted fails deep inside a template, so a system
+check, `mvp_payments.E001`, reports a Stripe app installed while `mvp_payments.urls` is not
+included. Both includes are needed: the plans page's checkout form posts to the first.
 
 Those two lines are the only wiring. From there, every backend you have installed contributes its own
 section of the Account Center's navigation and its own card to the Account Center's overview, and a
@@ -251,7 +257,11 @@ uv run python manage.py runserver 8020
 Sign in as `regular.user`, `staff.user` or `super.user`, password `password`. Out of the box the
 pages run on fake Stripe values, so the billing portal says it could not be reached, while
 `seed_demo` puts a demo set of plans (Basic, Pro and Team, monthly and yearly) in the demo's file
-cache for the plans page. To see the portal and your own plans working, copy `demo/.env.example` to `demo/.env` and fill it in from your own
+cache for the plans page. The demo signs in with published passwords and shows tracebacks, so it
+answers only on this machine. To reach it by a hostname, list the name in `demo/.env` as
+`DEMO_ALLOWED_HOSTS`, and set `DEMO_SECRET_KEY` to a key of your own, before anyone else can reach
+it. The demo is a Django project of its own, with its own user model, so a database made by an
+earlier version of it is made again with `migrate`. To see the portal and your own plans working, copy `demo/.env.example` to `demo/.env` and fill it in from your own
 Stripe sandbox. That file is gitignored. Then run `seed_demo` again so the demo accounts get real
 sandbox customers and subscriptions, recorded by the Stripe app as well, where `super.user` can
 look at them in the admin at `/admin/`. The file lists the one portal setting "Switch plans" needs

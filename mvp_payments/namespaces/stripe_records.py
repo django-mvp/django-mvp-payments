@@ -1,6 +1,6 @@
 """The Stripe app's subscriptions, as presentation objects.
 
-Reached through ``apps.get_model`` throughout, never imported (Article XII). What counts as
+Reached through ``apps.get_model`` throughout, never imported (Article XI). What counts as
 *current* is the Stripe app's own answer, ``SubscriptionQuerySet.current``, never a status
 list of ours (ADR 0003).
 """

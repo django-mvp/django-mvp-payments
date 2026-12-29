@@ -6,8 +6,8 @@
       Django has no shortage of packages that talk to a payment provider. What none of them
       give you is the part your users look at. A package hands you a subscription record, a
       list of prices and an endpoint that starts a checkout, and leaves the plan grid, the
-      subscribe button, the billing panel and the card-expiring notice to be built from raw
-      utility classes — in every project, every time.
+      subscribe button and the billing panel to be built from raw utility classes — in every
+      project, every time.
     </c-mvp.text>
     <c-mvp.text>
       This package is that layer, plus a small Stripe app that keeps each user's subscriptions
@@ -33,14 +33,16 @@
   </c-mvp.section>
   <c-mvp.section title="What it stays out of" icon="document">
     <c-mvp.text>
-      No API calls from Python, no webhook handling, no card data, no secrets and no money
-      moving anywhere. Those belong to the payment backend, they are genuinely hard to get
-      right, and a presentation layer has no business having an opinion about them.
+      The Stripe app keeps the least it can: who each user's Stripe customer is, and that
+      customer's subscriptions, learned from Stripe's webhooks and checked against Stripe each
+      time. Stripe is the source of truth. Choosing a plan, switching, cancelling and updating a
+      card all happen on Stripe's own hosted pages, so no card details ever pass through here.
     </c-mvp.text>
     <c-mvp.text>
-      There are no models, no migrations, no forms, no admin and no serializers either. A page
-      here has whatever view it needs, built on django-mvp's own view classes, and every value on
-      it was decided by the backend or by the project installing this.
+      Nothing here computes a price, a proration or a trial, and nothing decides what a
+      subscription lets a person see: that is the project's call, enforced in its own views.
+      There is no copy of Stripe's products, invoices or payment methods, and the secret keys
+      come from the project's settings and never reach a page.
     </c-mvp.text>
   </c-mvp.section>
   <c-mvp.section title="The same plans, on a page of the project's own" icon="payments">

@@ -4,7 +4,7 @@ Development only. The demo project is never deployed, and these passwords are
 written here in plain sight precisely so nobody mistakes them for real ones.
 
 The Stripe app's models are reached through ``apps.get_model`` rather than imported, matching
-the rule ``mvp_payments/`` itself follows (Article XII) — the demo shows the package working the
+the rule ``mvp_payments/`` itself follows (Article XI) — the demo shows the package working the
 same way a host project would use it, not a shortcut available only here.
 """
 

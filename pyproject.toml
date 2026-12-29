@@ -162,6 +162,12 @@ ignore_missing_model_attributes = "True"
 # templates and settings rather than a module.
 non-mirror-paths = ["tests/test_app.py", "tests/test_demo.py", "tests/test_components/", "tests/test_static/"]
 
+[tool.forge.docs]
+# The contribution standards illustrate general rules with names of Django's own hooks, such as
+# `dispatch`. They are not documentation of this package's API, so its names are not checked
+# against them.
+record-paths = ["docs/contributing/"]
+
 [tool.deptry]
 extend_exclude = ["tests/", "demo/", "docs/"]
 

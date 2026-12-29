@@ -68,6 +68,11 @@ print(json.dumps({
 
 
 class TestPackagedApp:
+    def test_the_version_is_the_installed_distributions(self) -> None:
+        assert mvp_payments.__version__ == importlib.metadata.version(
+            "django-mvp-payments"
+        )
+
     def test_stripe_namespace_is_where_cotton_looks_for_it(self) -> None:
         namespace = (
             Path(mvp_payments.__file__).parent / "templates" / "cotton" / "stripe"
