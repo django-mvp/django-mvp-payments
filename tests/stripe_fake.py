@@ -12,6 +12,7 @@ import hashlib
 import hmac
 import json
 import time
+from collections.abc import Callable
 from urllib.parse import parse_qs, urlsplit
 
 import stripe
@@ -45,6 +46,17 @@ class FakeStripe(stripe.HTTPClient):
             status: The HTTP status to return it with.
         """
         self._routes[(method, path)] = (json.dumps(body), status)
+
+    def respond_by(self, method: str, path: str, build: Callable[[dict], dict]) -> None:
+        """Answer ``method`` on ``path`` with a body built from the request's parameters.
+
+        Args:
+            method: The HTTP method, such as ``"POST"``.
+            path: The path without host or query string.
+            build: Called with the parsed parameters, each name mapped to its values, and
+                returns the JSON object to answer with.
+        """
+        self._routes[(method, path)] = build
 
     def respond_with_list(self, path: str, objects: list[dict]) -> None:
         """Answer a GET on ``path`` with one complete page of ``objects``.
@@ -193,6 +205,8 @@ class FakeStripe(stripe.HTTPClient):
             raise AssertionError(f"no canned Stripe response for {method} {parts.path}")
         if isinstance(canned, Exception):
             raise canned
+        if callable(canned):
+            return json.dumps(canned(params)), 200, {}
         if isinstance(canned, list):
             asked = sum(
                 1 for m, p, _ in self.requests if (m, p) == (method, parts.path)

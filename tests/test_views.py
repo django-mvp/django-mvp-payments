@@ -31,14 +31,14 @@ import django
 
 django.setup()
 
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import Client
 from django.test.utils import setup_test_environment
 
 setup_test_environment()
 call_command("migrate", verbosity=0, run_syncdb=True)
-User.objects.create_user(username="person", password="password")
+get_user_model().objects.create_user(username="person", password="password")
 client = Client()
 client.login(username="person", password="password")
 response = client.get("/account/")
@@ -56,7 +56,7 @@ import django
 
 django.setup()
 
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import Client
 from django.test.utils import setup_test_environment
@@ -67,7 +67,7 @@ from tests.factories import StripeSubscriptionFactory
 setup_test_environment()
 call_command("migrate", verbosity=0, run_syncdb=True)
 
-user = User.objects.create_user(username="person", password="password")
+user = get_user_model().objects.create_user(username="person", password="password")
 StripeSubscriptionFactory(
     customer__user=user,
     status="active",

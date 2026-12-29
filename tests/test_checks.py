@@ -6,6 +6,8 @@ from django.urls import NoReverseMatch, reverse
 
 from mvp_payments.checks import check_app_order, check_urls_are_mounted
 
+pytestmark = pytest.mark.django_db
+
 
 def findings(prefix):
     return [finding for finding in run_checks() if finding.id.startswith(prefix)]

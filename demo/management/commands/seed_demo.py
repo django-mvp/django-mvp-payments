@@ -9,14 +9,18 @@ same way a host project would use it, not a shortcut available only here.
 """
 
 from datetime import timedelta
+from typing import Any
 
 import stripe
 from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AbstractUser
 from django.core.cache import cache
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
+
+from mvp_payments.stripe.client import client
 
 PASSWORD = "password"
 
@@ -49,7 +53,10 @@ class Command(BaseCommand):
 
     help = "Create the demo's sign-in accounts and their subscriptions, one per role."
 
-    def handle(self, *args, **options):
+    #: Set when seeding against the sandbox: the Stripe app's own client.
+    stripe_client: stripe.StripeClient
+
+    def handle(self, *args: Any, **options: Any) -> None:
         """Create each account if it is missing, and reset its password either way."""
         user_model = get_user_model()
         for account in ACCOUNTS:
@@ -72,7 +79,7 @@ class Command(BaseCommand):
             self.seed_offline_subscriptions(user_model)
             self.prime_catalogue(catalogue)
 
-    def seed_sandbox_subscriptions(self, user_model):
+    def seed_sandbox_subscriptions(self, user_model: type[AbstractUser]) -> None:
         """Create real subscriptions in the provider's sandbox and read them back.
 
         Used instead of the invented records whenever ``demo/.env`` holds a sandbox key. The
@@ -90,10 +97,13 @@ class Command(BaseCommand):
         shows one beside a real one. Each customer is then tied to its account and read back
         through the Stripe app's own ``sync()``.
 
+        Every call goes through the Stripe app's own client, with its pinned API version, timeout
+        and retries, and never through the SDK's process-wide configuration.
+
         Args:
             user_model: The project's user model.
         """
-        stripe.api_key = settings.DEV_ENV["STRIPE_TEST_SECRET_KEY"]
+        self.stripe_client = client()
 
         other_user, _ = user_model.objects.get_or_create(
             username="other.subscriber",
@@ -106,7 +116,7 @@ class Command(BaseCommand):
         sandbox_customers = {}
         for username, trial_days in SANDBOX_SUBSCRIBERS:
             user = user_model.objects.get(username=username)
-            customer_id = self.customer_id_for(user.email, None)
+            customer_id = self.customer_id_for(user.email)
             self.ensure_sandbox_subscription(customer_id, price_id, trial_days)
             sandbox_customers[user] = customer_id
 
@@ -114,7 +124,9 @@ class Command(BaseCommand):
         subscription_model.objects.filter(stripe_id__startswith="sub_demo_").delete()
         self.record_in_the_stripe_app(sandbox_customers)
 
-    def record_in_the_stripe_app(self, sandbox_customers):
+    def record_in_the_stripe_app(
+        self, sandbox_customers: dict[AbstractUser, str]
+    ) -> None:
         """Tie each sandbox customer to its demo account in the Stripe app, then sync it.
 
         A real project ties a customer to a user when the user's own checkout completes. The
@@ -133,7 +145,7 @@ class Command(BaseCommand):
             customer.sync()
         self.stdout.write("recorded the sandbox subscriptions in the Stripe app")
 
-    def cheapest_monthly_price(self):
+    def cheapest_monthly_price(self) -> str:
         """Find the sandbox's cheapest active monthly price, so every run picks the same one.
 
         Returns:
@@ -142,11 +154,12 @@ class Command(BaseCommand):
         Raises:
             CommandError: The sandbox has no active monthly price.
         """
+        listed = self.stripe_client.v1.prices.list(
+            params={"active": True, "type": "recurring", "limit": 100}
+        )
         prices = [
             price
-            for price in stripe.Price.list(
-                active=True, type="recurring", limit=100
-            ).data
+            for price in listed.data
             if price.recurring.interval == "month"
             and price.recurring.interval_count == 1
         ]
@@ -156,7 +169,9 @@ class Command(BaseCommand):
             )
         return min(prices, key=lambda price: price.unit_amount or 0).id
 
-    def ensure_sandbox_subscription(self, customer_id, price_id, trial_days):
+    def ensure_sandbox_subscription(
+        self, customer_id: str, price_id: str, trial_days: int | None
+    ) -> None:
         """Subscribe this customer with the provider's test card, unless they are already.
 
         Args:
@@ -164,60 +179,49 @@ class Command(BaseCommand):
             price_id: The price to subscribe them to.
             trial_days: Days of trial to start with, or none.
 
-        Returns:
-            The customer's live subscription, existing or new.
         """
-        live = [
-            subscription
-            for subscription in stripe.Subscription.list(
-                customer=customer_id, status="all", limit=100
-            ).data
-            if subscription.status in LIVE_STATUSES
-        ]
-        if live:
-            return
-        payment_method = stripe.PaymentMethod.attach(
-            "pm_card_visa", customer=customer_id
+        existing = self.stripe_client.v1.subscriptions.list(
+            params={"customer": customer_id, "status": "all", "limit": 100}
         )
-        stripe.Customer.modify(
-            customer_id, invoice_settings={"default_payment_method": payment_method.id}
+        if any(subscription.status in LIVE_STATUSES for subscription in existing.data):
+            return
+        payment_method = self.stripe_client.v1.payment_methods.attach(
+            "pm_card_visa", params={"customer": customer_id}
+        )
+        self.stripe_client.v1.customers.update(
+            customer_id,
+            params={"invoice_settings": {"default_payment_method": payment_method.id}},
         )
         options = {"trial_period_days": trial_days} if trial_days else {}
-        stripe.Subscription.create(
-            customer=customer_id, items=[{"price": price_id}], **options
+        self.stripe_client.v1.subscriptions.create(
+            params={"customer": customer_id, "items": [{"price": price_id}], **options}
         )
 
-    def customer_id_for(self, email, fallback):
-        """Find or create a provider customer for this person, where the demo has credentials.
+    def customer_id_for(self, email: str) -> str:
+        """Find or create a sandbox customer for this person.
 
         The portal a subscriber is handed to is minted by the provider for a customer it knows
         about, so an invented identifier gets as far as the button and no further: the control
         posts, the backend asks the provider, and the reader is told the portal could not be
-        reached. With a sandbox key in ``demo/.env`` this creates a customer there, or reuses the
-        one already created for that address, and the handoff can be followed all the way to the
-        provider's own page.
-
-        Without credentials it returns the invented identifier and the demo behaves exactly as a
-        project that has not configured its backend, which is worth being able to look at too.
+        reached. This reuses the customer already created for that address, or creates one, so
+        the handoff can be followed all the way to the provider's own page.
 
         Args:
             email: The person's email address.
-            fallback: The invented identifier to use without credentials.
 
         Returns:
             The provider's customer identifier.
         """
-        secret = getattr(settings, "DEV_ENV", {}).get("STRIPE_TEST_SECRET_KEY")
-        if not secret:
-            return fallback
-
-        stripe.api_key = secret
-        existing = stripe.Customer.list(email=email, limit=1).data
+        existing = self.stripe_client.v1.customers.list(
+            params={"email": email, "limit": 1}
+        ).data
         if existing:
             return existing[0].id
-        return stripe.Customer.create(email=email, name=email.partition("@")[0]).id
+        return self.stripe_client.v1.customers.create(
+            params={"email": email, "name": email.partition("@")[0]}
+        ).id
 
-    def seed_offline_subscriptions(self, user_model):
+    def seed_offline_subscriptions(self, user_model: type[AbstractUser]) -> None:
         """Give the demo something for the user subscriptions page to show, without Stripe.
 
         ``regular.user`` gets two active subscriptions in different currencies, which is the
@@ -273,7 +277,7 @@ class Command(BaseCommand):
             currency="usd",
         )
 
-    def prime_catalogue(self, catalogue):
+    def prime_catalogue(self, catalogue: type) -> None:
         """Put a Stripe-shaped catalogue in the cache, so the plans page works without Stripe.
 
         Basic, Pro and Team, each monthly and yearly. Basic monthly carries the identifier of
@@ -355,7 +359,9 @@ class Command(BaseCommand):
         cache.set(catalogue.KEY, catalogue.order(prices), None)
         self.stdout.write("primed the plans page with a demo catalogue")
 
-    def invent_subscription(self, user, key, product_name, **fields):
+    def invent_subscription(
+        self, user: AbstractUser, key: str, product_name: str, **fields: Any
+    ) -> None:
         """Record one invented subscription on the user's customer, creating the customer.
 
         Args:
@@ -366,7 +372,7 @@ class Command(BaseCommand):
         """
         customer_model = apps.get_model("mvp_payments_stripe", "Customer")
         subscription_model = apps.get_model("mvp_payments_stripe", "Subscription")
-        stripe_id = self.customer_id_for(user.email, f"cus_demo_{user.username}")
+        stripe_id = f"cus_demo_{user.username}"
         customer, _ = customer_model.objects.update_or_create(
             user=user, defaults={"stripe_id": stripe_id}
         )

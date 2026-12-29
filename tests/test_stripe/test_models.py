@@ -8,7 +8,8 @@ from datetime import UTC, datetime
 import pytest
 import stripe
 from django.apps import apps
-from django.contrib.auth.models import AnonymousUser, User
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
 from django.core.cache import cache
 from django.core.management import call_command
 from django.db import IntegrityError, connection, transaction
@@ -880,7 +881,7 @@ class TestSubscriptionQuerySet:
     def test_a_user_who_was_never_saved_is_not_subscribed(self):
         StripeSubscriptionFactory()
 
-        assert not Subscription.objects.for_user(User()).exists()
+        assert not Subscription.objects.for_user(get_user_model()()).exists()
 
     def test_only_the_named_users_subscriptions_are_returned(self):
         mine = StripeSubscriptionFactory()

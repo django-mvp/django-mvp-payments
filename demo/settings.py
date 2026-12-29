@@ -34,7 +34,8 @@ def _dev_env() -> dict[str, str]:
             for key in (
                 "STRIPE_TEST_SECRET_KEY",
                 "STRIPE_TEST_WEBHOOK_SECRET",
-                "DEMO_BASE_URL",
+                "DEMO_ALLOWED_HOSTS",
+                "DEMO_SECRET_KEY",
             )
             if key in os.environ
         }
@@ -44,14 +45,22 @@ def _dev_env() -> dict[str, str]:
 
 DEV_ENV = _dev_env()
 
-SECRET_KEY = "django-insecure-demo-project-only"
+# A value in `demo/.env` replaces this one, so a contributor who exposes the demo on a
+# network does not do it on a key that is public in the repository.
+SECRET_KEY = DEV_ENV.get("DEMO_SECRET_KEY") or "django-insecure-demo-project-only"
 
 DEBUG = True
 
-# The development server is reached over the network by hostname, not only at
-# localhost. DEBUG auto-allows localhost and nothing else, so a bare list here
-# answers any other hostname with 400 Bad Request.
-ALLOWED_HOSTS = ["*"]
+# Only this machine, unless `demo/.env` lists more, comma separated. The demo signs in with
+# published passwords and shows tracebacks, so anyone who can reach it must be somebody the
+# contributor chose. To reach it by hostname, set DEMO_ALLOWED_HOSTS there.
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in (
+        DEV_ENV.get("DEMO_ALLOWED_HOSTS") or "localhost,127.0.0.1,[::1]"
+    ).split(",")
+    if host.strip()
+]
 
 # The development server speaks plain HTTP. A cookie marked Secure is discarded
 # by the browser, which leaves GET pages rendering perfectly while every form
@@ -74,6 +83,7 @@ INSTALLED_APPS = [
     "django.contrib.sites",
     "django.contrib.staticfiles",
     "mvp",
+    "object_preferences",
     "daisy_cotton",
     "mvp_layout",
     "easy_icons",
@@ -97,6 +107,9 @@ MVP_PAYMENTS = {
 
 SITE_ID = 1
 
+# django-mvp keeps each person's preferences on the user model.
+AUTH_USER_MODEL = "demo.User"
+
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -107,6 +120,7 @@ MIDDLEWARE = [
     "django.contrib.sites.middleware.CurrentSiteMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "mvp.middleware.PreferencesMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]

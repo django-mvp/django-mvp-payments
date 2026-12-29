@@ -1,7 +1,8 @@
 """The admin shows the records and offers no way to alter them."""
 
 import pytest
-from django.contrib.auth.models import Permission, User
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -21,7 +22,7 @@ CUSTOMERS = "admin:mvp_payments_stripe_customer_"
 
 @pytest.fixture
 def superuser():
-    return User.objects.create_superuser("root", "root@example.com", "pw")
+    return get_user_model().objects.create_superuser("root", "root@example.com", "pw")
 
 
 @pytest.fixture
@@ -222,7 +223,7 @@ class TestDeletingAUserStillWorks:
     ):
         subscription = StripeSubscriptionFactory()
         user = subscription.customer.user
-        url = reverse("admin:auth_user_delete", args=[user.pk])
+        url = reverse("admin:demo_user_delete", args=[user.pk])
 
         confirmation = admin_client.get(url)
         assert confirmation.status_code == 200
@@ -230,7 +231,7 @@ class TestDeletingAUserStillWorks:
 
         admin_client.post(url, {"post": "yes"})
 
-        assert not User.objects.filter(pk=user.pk).exists()
+        assert not get_user_model().objects.filter(pk=user.pk).exists()
         assert not Customer.objects.filter(pk=subscription.customer_id).exists()
         assert not Subscription.objects.filter(pk=subscription.pk).exists()
 

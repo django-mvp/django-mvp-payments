@@ -151,7 +151,7 @@ class TestProviderReturn:
             state={"attempt": 1, "poll_url": "/billing/?returned=2"},
         )
 
-        assert 'role="alert"' in html
+        assert 'role="status"' in html
         assert "Confirming your payment" in html
 
     def test_out_of_polls_it_says_to_reload_later(self, cotton_render):
