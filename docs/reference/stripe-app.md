@@ -33,8 +33,11 @@ Every setting lives in the `MVP_PAYMENTS` dictionary and is read only from there
   in well under a second, and a worker left waiting is one a page cannot use.
 
 Neither secret value appears in a template, a log message or an error page. The webhook marks the
-signing secret as sensitive, so an error report Django builds with `DEBUG` off, such as the one
-`AdminEmailHandler` mails, shows it as stars. The app also never reads or
+signing secret as sensitive, and building the Stripe client marks both secrets as sensitive, so an
+error report Django builds, such as the one `AdminEmailHandler` mails, shows them as stars. The same
+goes for a customer's details while their subscriptions are brought into step with Stripe: the email
+address, name, address and phone Stripe returns never appear in a report of a failure at that point.
+The app also never reads or
 writes the Stripe SDK's own module-level configuration, so another integration in the same
 process cannot change the key or the API version the app uses.
 
@@ -349,7 +352,8 @@ reader to Stripe's checkout page. The session is a subscription for the price, w
 allowed and the person's signed reference attached. It is always for the person's own Stripe
 customer. A person who has none has one made first, with their email address if the account has one,
 so buying twice can never leave a paid subscription on a second customer the site does not know
-([ADR 0015](../adr/0015-a-customer-is-made-before-the-first-checkout.md)). If Stripe no longer has
+([ADR 0015](../adr/0015-a-customer-is-made-before-the-first-checkout.md)). When two first checkouts
+by one person race, the customer the app did not record is deleted at Stripe straight away. If Stripe no longer has
 the customer, the app deletes its local copy, makes a new one and asks for the session again.
 
 Whatever stops the checkout, the reader goes back to `return_to` with a message that

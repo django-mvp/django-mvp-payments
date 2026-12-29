@@ -6,6 +6,7 @@ from unittest import mock
 import pytest
 import stripe
 from django.core.exceptions import ImproperlyConfigured
+from django.views.debug import ExceptionReporter
 
 from mvp_payments.stripe import client as client_module
 from mvp_payments.stripe.client import API_VERSION, TIMEOUT, client
@@ -16,6 +17,9 @@ from tests.stripe_fake import (
     sign_webhook,
     subscription_payload,
 )
+
+#: At module level so a failing test's report, which quotes its source, lacks it.
+SECRET_KEY = "sk_test_not_a_real_key"
 
 
 class RecordingHTTPClient(stripe.HTTPClient):
@@ -190,3 +194,24 @@ class TestSignWebhook:
             stripe.Webhook.construct_event(
                 payload, sign_webhook(payload, timestamp=1_000_000_000), WEBHOOK_SECRET
             )
+
+
+class TestErrorReports:
+    def test_a_failure_building_the_client_keeps_the_secrets_out_of_its_report(
+        self, rf
+    ):
+        """An error report lists each frame's locals."""
+        with (
+            mock.patch.object(
+                client_module.stripe, "StripeClient", side_effect=RuntimeError("boom")
+            ),
+            pytest.raises(RuntimeError) as raised,
+        ):
+            client()
+
+        report = ExceptionReporter(
+            rf.post("/"), raised.type, raised.value, raised.tb
+        ).get_traceback_html()
+        assert "boom" in report
+        assert SECRET_KEY not in report
+        assert WEBHOOK_SECRET not in report

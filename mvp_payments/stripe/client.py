@@ -5,6 +5,7 @@ from __future__ import annotations
 import stripe
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
+from django.views.decorators.debug import sensitive_variables
 
 #: The Stripe API version the app is written against. Every call carries it, so a change
 #: to the account's default version cannot change what the app receives.
@@ -24,6 +25,7 @@ MAX_NETWORK_RETRIES = 2
 http_client: stripe.HTTPClient | None = None
 
 
+@sensitive_variables()
 def client() -> stripe.StripeClient:
     """Build a Stripe client from the project's settings.
 

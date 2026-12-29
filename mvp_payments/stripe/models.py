@@ -14,6 +14,7 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError, models, transaction
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext_lazy as _
+from django.views.decorators.debug import sensitive_variables
 from stripe.params import CustomerCreateParams
 from stripe.params.billing_portal import (
     SessionCreateParams,
@@ -240,8 +241,10 @@ class Customer(models.Model):
     def make_for(cls, user) -> Customer:
         """Ask Stripe to make a customer for a user who has none, and record it.
 
-        Two checkouts started at once can both make one. The first recorded is the user's, and
-        the other stays on Stripe with nothing bought on it.
+        Two checkouts started at once can both make one. The first recorded is the
+        user's, and the other is deleted at Stripe. When Stripe will not delete it, it
+        stays there with nothing bought on it, and the failure is logged by its type
+        alone.
 
         Args:
             user: The signed-in user. Their email address, if they have one, is given to Stripe.
@@ -255,10 +258,21 @@ class Customer(models.Model):
         params: CustomerCreateParams = {}
         if user.email:
             params["email"] = user.email
-        made = client().v1.customers.create(params=params)
+        stripe_client = client()
+        made = stripe_client.v1.customers.create(params=params)
         customer, _ = cls.objects.get_or_create(
             user=user, defaults={"stripe_id": made.id}
         )
+        if customer.stripe_id != made.id:
+            try:
+                stripe_client.v1.customers.delete(made.id)
+            except stripe.StripeError as error:
+                logger.warning(
+                    "Customer %s, made by a lost race for user %s, not deleted: %s.",
+                    made.id,
+                    user.pk,
+                    type(error).__name__,
+                )
         return customer
 
     @staticmethod
@@ -351,6 +365,7 @@ class Customer(models.Model):
                 ) from None
         self.delete()
 
+    @sensitive_variables("remote", "remote_subscriptions", "listed")
     def sync(self) -> None:
         """Bring this customer's subscriptions into step with what Stripe holds now.
 
