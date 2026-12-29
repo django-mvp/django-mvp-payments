@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import stripe
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError, CommandParser
@@ -32,7 +34,7 @@ class Command(BaseCommand):
             help=f"Sync only this user's customer, named by their {user_model.USERNAME_FIELD}.",
         )
 
-    def handle(self, *args, **options) -> None:
+    def handle(self, *args: Any, **options: Any) -> None:
         """Sync each customer in turn, each in its own transaction.
 
         Args:

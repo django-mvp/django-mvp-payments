@@ -1,11 +1,12 @@
 """The webhook Stripe calls, and the handoffs to Stripe's own pages."""
 
 import logging
+from typing import cast
 
 import stripe
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth.models import AbstractUser
 from django.core.cache import cache
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
@@ -21,6 +22,7 @@ from stripe.params.billing_portal import SessionCreateParamsFlowData
 
 from mvp_payments.contributions import APP_NAMESPACE
 
+from . import conf
 from .catalogue import Catalogue
 from .limits import RateLimit
 from .models import Customer, Subscription
@@ -48,7 +50,7 @@ def webhook(request: HttpRequest) -> HttpResponse:
         not be asked or the signing secret is not set (so Stripe sends the event again),
         and 200 otherwise, including for events about objects the app does not keep.
     """
-    secret = getattr(settings, "MVP_PAYMENTS", {}).get("STRIPE_WEBHOOK_SECRET")
+    secret = conf.get("STRIPE_WEBHOOK_SECRET")
     if not secret:
         # An empty key would let anyone sign a request, so nothing is verified against it.
         logger.error("MVP_PAYMENTS['STRIPE_WEBHOOK_SECRET'] is not set.")
@@ -89,7 +91,7 @@ def customer_for(event: stripe.Event) -> Customer | None:
 
     Raises:
         stripe.StripeError: When tying a checkout to a user needed Stripe and it failed.
-    """
+    """  # noqa: DOC502
     event_object = event.data.object
     if event.type == "checkout.session.completed":
         return Customer.from_checkout(event_object.id)
@@ -268,7 +270,7 @@ class BillingReturnView(LoginRequiredMixin, View):
 
         Raises:
             stripe.StripeError: When Stripe could not be asked, or refused.
-        """
+        """  # noqa: DOC502
         customer = Customer.for_user(request.user)
         session_id = request.GET.get("session_id")
         if customer is None and session_id:
@@ -335,7 +337,7 @@ class CheckoutView(LoginRequiredMixin, View):
         )
         try:
             url = Customer.start_checkout(
-                request.user,
+                cast("AbstractUser", request.user),
                 price_id,
                 success_url,
                 request.build_absolute_uri(return_to),

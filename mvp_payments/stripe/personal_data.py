@@ -8,6 +8,8 @@ this package imports this module, so a project without django-mvp-compliance nev
 
 from __future__ import annotations
 
+from django.contrib.auth.models import User
+from django.db.models import QuerySet
 from django.utils.translation import gettext_lazy as _
 from mvp_compliance.personal_data import PersonalData
 
@@ -23,7 +25,7 @@ class StripeCustomer(PersonalData):
     fields = ["stripe_id", "created"]
     single = True
 
-    def get_queryset(self, user):
+    def get_queryset(self, user: User) -> QuerySet:
         """Return the person's customer.
 
         Args:
@@ -34,7 +36,7 @@ class StripeCustomer(PersonalData):
         """
         return Customer.objects.filter(user=user)
 
-    def erase(self, user):
+    def erase(self, user: User) -> None:
         """Delete the person's customer at Stripe, which cancels its subscriptions, then here.
 
         Args:
@@ -43,7 +45,7 @@ class StripeCustomer(PersonalData):
         Raises:
             stripe.StripeError: When Stripe could not be asked, or refused, so that the
                 account's deletion fails as a whole and the person is not left being billed.
-        """
+        """  # noqa: DOC502
         for customer in self.get_queryset(user):
             customer.erase()
 
@@ -68,7 +70,7 @@ class StripeSubscriptions(PersonalData):
         "ended_at",
     ]
 
-    def get_queryset(self, user):
+    def get_queryset(self, user: User) -> QuerySet:
         """Return the person's subscriptions.
 
         Args:
@@ -79,7 +81,7 @@ class StripeSubscriptions(PersonalData):
         """
         return Subscription.objects.for_user(user)
 
-    def erase(self, user):
+    def erase(self, user: User) -> None:
         """Delete the person's customer at Stripe, which cancels these subscriptions, then here.
 
         Args:
@@ -88,6 +90,6 @@ class StripeSubscriptions(PersonalData):
         Raises:
             stripe.StripeError: When Stripe could not be asked, or refused, so that the
                 account's deletion fails as a whole and the person is not left being billed.
-        """
+        """  # noqa: DOC502
         for customer in Customer.objects.filter(user=user):
             customer.erase()

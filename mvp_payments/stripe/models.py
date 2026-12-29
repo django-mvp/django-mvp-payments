@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 import stripe
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AbstractBaseUser, AbstractUser, AnonymousUser
 from django.db import IntegrityError, models, transaction
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext_lazy as _
@@ -64,10 +65,11 @@ class Customer(models.Model):
         verbose_name_plural = _("Stripe customers")
 
     def __str__(self) -> str:
+        """Name the customer by Stripe's identifier for it."""
         return self.stripe_id
 
     @classmethod
-    def for_user(cls, user) -> Customer | None:
+    def for_user(cls, user: AbstractBaseUser | AnonymousUser) -> Customer | None:
         """Find the customer tied to a user.
 
         Args:
@@ -81,7 +83,7 @@ class Customer(models.Model):
         return cls.objects.filter(user=user).first()
 
     @classmethod
-    def client_reference(cls, user) -> str:
+    def client_reference(cls, user: AbstractUser) -> str:
         """Build the reference a page hands to Stripe's checkout for a signed-in user.
 
         Stripe carries it through checkout and returns it on the completed session, which is
@@ -98,7 +100,7 @@ class Customer(models.Model):
         return f"{user.pk}_{cls.signature(user.pk)}"
 
     @staticmethod
-    def signature(pk, secret: str | bytes | None = None) -> str:
+    def signature(pk: int | str, secret: str | bytes | None = None) -> str:
         """Sign a user's primary key for a checkout reference.
 
         Args:
@@ -113,7 +115,7 @@ class Customer(models.Model):
         ).hexdigest()
 
     @classmethod
-    def verifies(cls, pk, presented: str) -> bool:
+    def verifies(cls, pk: int | str, presented: str) -> bool:
         """Say whether a reference's signature was made for this primary key.
 
         A checkout can stay open for a day, so a signature made before ``SECRET_KEY`` was
@@ -146,7 +148,7 @@ class Customer(models.Model):
 
         Raises:
             stripe.StripeError: When Stripe could not be asked, or refused.
-        """
+        """  # noqa: DOC502
         session = client().v1.checkout.sessions.retrieve(session_id)
         if session.mode != "subscription" or not session.client_reference_id:
             return None
@@ -189,7 +191,7 @@ class Customer(models.Model):
 
     @classmethod
     def start_checkout(
-        cls, user, price_id: str, success_url: str, cancel_url: str
+        cls, user: AbstractUser, price_id: str, success_url: str, cancel_url: str
     ) -> str:
         """Ask Stripe for a subscription Checkout Session for a signed-in user.
 
@@ -211,7 +213,7 @@ class Customer(models.Model):
 
         Raises:
             stripe.StripeError: When Stripe could not be asked, or refused.
-        """
+        """  # noqa: DOC503
         customer = cls.for_user(user) or cls.make_for(user)
         params: CheckoutSessionCreateParams = {
             "mode": "subscription",
@@ -238,7 +240,7 @@ class Customer(models.Model):
         return cls.checkout_url(params)
 
     @classmethod
-    def make_for(cls, user) -> Customer:
+    def make_for(cls, user: AbstractUser) -> Customer:
         """Ask Stripe to make a customer for a user who has none, and record it.
 
         Two checkouts started at once can both make one. The first recorded is the
@@ -254,7 +256,7 @@ class Customer(models.Model):
 
         Raises:
             stripe.StripeError: When Stripe could not be asked, or refused. Nothing is recorded.
-        """
+        """  # noqa: DOC502
         params: CustomerCreateParams = {}
         if user.email:
             params["email"] = user.email
@@ -287,7 +289,7 @@ class Customer(models.Model):
 
         Raises:
             stripe.StripeError: When Stripe could not be asked, refused, or sent no address.
-        """
+        """  # noqa: DOC503
         url = client().v1.checkout.sessions.create(params=params).url
         if url is None:
             raise stripe.APIError("Stripe sent no checkout address.")
@@ -307,7 +309,7 @@ class Customer(models.Model):
 
         Raises:
             stripe.StripeError: When Stripe could not be asked, or refused.
-        """
+        """  # noqa: DOC502
         params: SessionCreateParams = {
             "customer": self.stripe_id,
             "return_url": return_url,
@@ -380,7 +382,7 @@ class Customer(models.Model):
 
         Raises:
             stripe.StripeError: When Stripe could not be asked, or refused. Nothing changes.
-        """
+        """  # noqa: DOC503
         with transaction.atomic():
             try:
                 customer = Customer.objects.select_for_update().get(pk=self.pk)
@@ -454,7 +456,7 @@ def from_epoch(seconds: int | None) -> datetime | None:
 class SubscriptionQuerySet(models.QuerySet["Subscription"]):
     """Queries over subscriptions."""
 
-    def for_user(self, user) -> SubscriptionQuerySet:
+    def for_user(self, user: AbstractBaseUser | AnonymousUser) -> SubscriptionQuerySet:
         """Limit to one user's subscriptions.
 
         Args:
@@ -510,6 +512,7 @@ class Subscription(models.Model):
         cancel_at_period_end: Whether the subscription ends when the period does.
         ended_at: When the subscription ended, if it has.
         updated: When the row was last written.
+        objects: The queryset methods that find a user's subscriptions and those that count.
     """
 
     class Status(models.TextChoices):
@@ -612,4 +615,5 @@ class Subscription(models.Model):
         verbose_name_plural = _("Stripe subscriptions")
 
     def __str__(self) -> str:
+        """Name the subscription by Stripe's identifier for it."""
         return self.stripe_id

@@ -239,6 +239,42 @@ class TestCatalogue:
         Catalogue.prices()
         assert len(two_pages.requests) > asked
 
+    def test_a_clear_during_a_read_is_not_overwritten_by_the_older_list(
+        self, stripe_fake, monkeypatch
+    ):
+        stripe_fake.respond_with_list(
+            PRICES, [price_payload("price_new", product("prod_a", "A"))]
+        )
+        before_the_change = [{"id": "price_old"}]
+
+        def fetch_while_a_webhook_clears() -> list[dict]:
+            Catalogue.clear()
+            return before_the_change
+
+        with monkeypatch.context() as during:
+            during.setattr(Catalogue, "fetch", fetch_while_a_webhook_clears)
+            Catalogue.prices()
+
+        assert Catalogue.prices()[0]["id"] == "price_new"
+
+    def test_only_one_worker_reads_stripe_when_the_list_expires(
+        self, two_pages, monkeypatch
+    ):
+        Catalogue.prices()
+        cache.delete(Catalogue.KEY)
+        asked = len(two_pages.requests)
+        cache.add(Catalogue.LOCK_KEY, 1, 30)
+
+        prices = Catalogue.prices()
+
+        assert len(two_pages.requests) == asked
+        assert prices[0]["id"] == "price_basic_month"
+
+    def test_the_lock_is_released_after_a_read(self, two_pages):
+        Catalogue.prices()
+
+        assert cache.add(Catalogue.LOCK_KEY, 1, 30)
+
     def test_the_timeout_is_an_hour_unless_configured(self, settings):
         settings.MVP_PAYMENTS = {}
 

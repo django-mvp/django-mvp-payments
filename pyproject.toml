@@ -125,6 +125,11 @@ extension = "html"
 [tool.ruff]
 extend = "ruff-base.toml"
 
+[tool.ruff.lint]
+# pydoclint reads its own `# noqa: DOC...` comments, which ruff would otherwise remove as
+# unused.
+external = ["DOC"]
+
 [tool.ruff.lint.extend-per-file-ignores]
 "tests/*" = ["S101", "S105", "S106", "B017", "A001", "RUF059"]
 # The demo project is a demonstration target, never deployed: its settings carry
