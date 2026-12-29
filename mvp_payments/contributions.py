@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from django.apps import apps
+from django.core.exceptions import ImproperlyConfigured
 from django.urls import NoReverseMatch, URLPattern, path, reverse
 from django.utils.functional import Promise
 from mvp.menus import AccountCenterMenu, MenuGroup, MenuItem
@@ -61,6 +62,25 @@ class Contribution:
     pages: tuple[Page, ...]
     card_template: str
     group_label: str | Promise
+
+    def __post_init__(self) -> None:
+        """Refuse a contribution that could not be routed or shown.
+
+        Raises:
+            ImproperlyConfigured: If it declares no pages, or two pages share a slug.
+        """
+        if not self.pages:
+            raise ImproperlyConfigured(
+                f"The {self.namespace!r} contribution declares no pages, so it has "
+                "nothing to route and no page to head its card."
+            )
+        slugs = [page.slug for page in self.pages]
+        duplicated = sorted({slug for slug in slugs if slugs.count(slug) > 1})
+        if duplicated:
+            raise ImproperlyConfigured(
+                f"The {self.namespace!r} contribution declares the slug "
+                f"{duplicated[0]!r} on more than one page."
+            )
 
     def is_available(self) -> bool:
         """Report whether this namespace's backend is installed.

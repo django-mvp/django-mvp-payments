@@ -1,11 +1,31 @@
 """The Stripe app's configuration."""
 
+from importlib.util import find_spec
+from types import ModuleType
+
 from django.apps import AppConfig
+from django.core.checks import Tags, register
+from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext_lazy as _
 
 
 class StripeConfig(AppConfig):
-    """Configure the app that keeps each user's Stripe subscription in the database."""
+    """Configure the app that keeps each user's Stripe subscription in the database.
+
+    Args:
+        app_name: The app's dotted name.
+        app_module: The app's module.
+
+    Attributes:
+        default_auto_field: The primary key type of the app's models.
+        name: The app's dotted name.
+        label: The app's label, which its tables are prefixed with.
+        verbose_name: The name the admin shows.
+
+    Raises:
+        ImproperlyConfigured: If the ``stripe`` package is not installed, which the
+            ``stripe-lite`` extra brings.
+    """
 
     default_auto_field = "django.db.models.BigAutoField"
     name = "mvp_payments.stripe"
@@ -23,6 +43,17 @@ class StripeConfig(AppConfig):
 
         return Catalogue
 
+    def __init__(self, app_name: str, app_module: ModuleType | None) -> None:
+        if find_spec("stripe") is None:
+            raise ImproperlyConfigured(
+                "mvp_payments.stripe needs Stripe's Python package. "
+                "Install it with the extra: pip install 'django-mvp-payments[stripe-lite]'."
+            )
+        super().__init__(app_name, app_module)
+
     def ready(self) -> None:
         """Register the system checks."""
-        from . import checks  # noqa: F401
+        from . import checks
+
+        register(checks.check_settings, "mvp_payments_stripe")
+        register(checks.check_cache, "mvp_payments_stripe", Tags.caches)

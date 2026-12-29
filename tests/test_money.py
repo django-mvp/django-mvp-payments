@@ -23,3 +23,6 @@ class TestMoney:
 
     def test_a_currency_is_carried_in_the_case_it_is_written_in(self):
         assert Money(minor_units=2000, currency="jpy").currency == "JPY"
+
+    def test_a_currency_that_is_none_is_held_as_empty(self):
+        assert str(Money(minor_units=2000, currency=None)) == ""

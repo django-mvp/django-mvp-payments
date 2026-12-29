@@ -8,6 +8,7 @@ extension point here, not a class.
 from typing import Any
 
 from django import template
+from django.core.exceptions import ImproperlyConfigured
 from django.template.loader import render_to_string
 from django.utils.safestring import SafeString, mark_safe
 
@@ -71,8 +72,19 @@ def stripe_plans(context: template.Context) -> dict[str, Any]:
 
     Returns:
         What ``PlanChoices.for_request`` returns for this request.
+
+    Raises:
+        ImproperlyConfigured: If the context holds no request, because the request context
+            processor is not installed.
     """
-    return PlanChoices.for_request(context["request"])
+    request = context.get("request")
+    if request is None:
+        raise ImproperlyConfigured(
+            "{% stripe_plans %} needs the request in the template context. Add "
+            "'django.template.context_processors.request' to the template engine's "
+            "context processors, or pass 'request' when rendering."
+        )
+    return PlanChoices.for_request(request)
 
 
 @register.filter

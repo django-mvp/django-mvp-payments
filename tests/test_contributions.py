@@ -1,7 +1,10 @@
 """``Contribution``: what one namespace puts into the Account Center."""
 
+from dataclasses import replace
+
 import pytest
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.test import override_settings
 from django.urls import reverse
 
@@ -44,6 +47,18 @@ def _make_contribution(app_label="mvp_payments.stripe", namespace="fixture-names
         card_template="mvp_payments/card.html",
         group_label="Fixture payments",
     )
+
+
+class TestContributionValidation:
+    def test_a_contribution_with_no_pages_is_refused_when_it_is_made(self):
+        with pytest.raises(ImproperlyConfigured, match="no pages"):
+            replace(_make_contribution(), pages=())
+
+    def test_two_pages_with_one_slug_are_refused_when_it_is_made(self):
+        page = _make_contribution().pages[0]
+
+        with pytest.raises(ImproperlyConfigured, match="'one'"):
+            replace(_make_contribution(), pages=(page, page))
 
 
 class TestContribution:

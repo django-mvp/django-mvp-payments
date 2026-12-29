@@ -4,6 +4,8 @@ import re
 
 import pytest
 from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import ImproperlyConfigured
+from django.template import Context
 from django.test import RequestFactory
 from django.urls import reverse
 
@@ -13,6 +15,7 @@ from mvp_payments.templatetags.mvp_payments import (
     price_frequency,
     price_interval,
     price_money,
+    stripe_plans,
 )
 from tests.stripe_fake import price_payload, product_payload
 
@@ -113,6 +116,12 @@ PLACED = (
     '<section id="landing">{% if plans.prices %}<c-stripe.plans :plans="plans" />'
     "{% endif %}</section>"
 )
+
+
+class TestStripePlansWithoutARequest:
+    def test_a_context_with_no_request_names_the_context_processor(self):
+        with pytest.raises(ImproperlyConfigured, match=r"context_processors\.request"):
+            stripe_plans(Context({}))
 
 
 @pytest.mark.django_db

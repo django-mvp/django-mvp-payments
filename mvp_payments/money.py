@@ -32,9 +32,10 @@ class Money:
         """Hold the currency as the upper-case ISO code the exponent tables use.
 
         Stripe reports a lower-case code, which would otherwise fall through to two decimal
-        places and render a zero-decimal amount a hundred times too small.
+        places and render a zero-decimal amount a hundred times too small. No code at all,
+        ``None`` included, is held as empty.
         """
-        object.__setattr__(self, "currency", self.currency.upper())
+        object.__setattr__(self, "currency", (self.currency or "").upper())
 
     ZERO_DECIMAL: ClassVar[frozenset[str]] = frozenset(
         {
