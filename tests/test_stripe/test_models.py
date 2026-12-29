@@ -11,6 +11,7 @@ from django.contrib.auth.models import AnonymousUser, User
 from django.core.management import call_command
 from django.db import IntegrityError, connection, transaction
 from django.test.utils import CaptureQueriesContext
+from django.views.debug import ExceptionReporter
 
 from mvp_payments.stripe.models import Customer, Subscription
 from tests.factories import (
@@ -24,6 +25,9 @@ from tests.stripe_fake import (
     product_payload,
     subscription_payload,
 )
+
+#: At module level so a failing test's report, which quotes its source, lacks it.
+PERSONAL_EMAIL = "pat.private@example.com"
 
 APP_MODELS = list(apps.get_app_config("mvp_payments_stripe").get_models())
 APP_FIELDS = [
@@ -413,6 +417,29 @@ class TestCustomerSync:
 
         first = next(q["sql"] for q in queries if not q["sql"].startswith("SAVEPOINT"))
         assert first.startswith("SELECT") and "mvp_payments_stripe_customer" in first
+
+    def test_a_failure_in_a_sync_keeps_the_customers_details_out_of_its_report(
+        self, stripe_fake, rf
+    ):
+        """An error report lists each frame's locals."""
+        customer = StripeCustomerFactory(stripe_id="cus_1")
+        malformed = {**subscription_payload("sub_1", "cus_1")}
+        del malformed["items"]
+        stripe_fake.respond(
+            "GET",
+            "/v1/customers/cus_1",
+            customer_payload("cus_1", email=PERSONAL_EMAIL),
+        )
+        stripe_fake.respond_with_list("/v1/subscriptions", [malformed])
+
+        with pytest.raises(KeyError) as raised:
+            customer.sync()
+
+        report = ExceptionReporter(
+            rf.post("/"), raised.type, raised.value, raised.tb
+        ).get_traceback_html()
+        assert "sync" in report
+        assert PERSONAL_EMAIL not in report
 
     def test_a_customer_deleted_meanwhile_is_a_quiet_no_op(self, stripe_fake):
         customer = StripeCustomerFactory(stripe_id="cus_1")
@@ -881,6 +908,9 @@ CANCEL = "https://site.example/plans/"
 def session_created(stripe_fake):
     stripe_fake.respond("POST", CUSTOMERS, customer_payload("cus_made"))
     stripe_fake.respond(
+        "DELETE", "/v1/customers/cus_made", customer_payload("cus_made", deleted=True)
+    )
+    stripe_fake.respond(
         "POST",
         SESSIONS,
         {
@@ -982,6 +1012,32 @@ class TestCustomerStartCheckout:
         assert Customer.objects.get(user=user).stripe_id == "cus_first"
         (params,) = posted(session_created, SESSIONS)
         assert params["customer"] == ["cus_first"]
+
+    def test_the_customer_made_in_a_lost_race_is_deleted_at_stripe(
+        self, session_created, user
+    ):
+        with recorded_first(user, "cus_first"):
+            customer = Customer.make_for(user)
+
+        assert customer.stripe_id == "cus_first"
+        assert session_created.paths("DELETE") == ["/v1/customers/cus_made"]
+
+    def test_the_customer_made_and_recorded_is_not_deleted(self, session_created, user):
+        Customer.make_for(user)
+
+        assert session_created.paths("DELETE") == []
+
+    def test_a_lost_race_is_won_when_stripe_will_not_delete_the_extra_customer(
+        self, session_created, user, caplog
+    ):
+        session_created.become_unreachable("DELETE", "/v1/customers/cus_made")
+
+        with recorded_first(user, "cus_first"):
+            customer = Customer.make_for(user)
+
+        assert customer.stripe_id == "cus_first"
+        assert "APIConnectionError" in caplog.text
+        assert "canned outage" not in caplog.text
 
     def test_a_customer_stripe_could_not_make_is_raised_and_nothing_recorded(
         self, stripe_fake, user

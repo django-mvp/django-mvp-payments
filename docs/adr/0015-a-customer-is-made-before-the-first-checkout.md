@@ -28,7 +28,12 @@ is then created with `customer`, never `customer_email`.
   and in the Stripe dashboard.
 - Starting a first checkout is two calls to Stripe instead of one.
 - Two checkouts started at the same moment by one person can both make a customer. The first
-  recorded is theirs, and the other stays on Stripe with nothing bought on it.
+  recorded is theirs. `Customer.make_for()` deletes the other at Stripe straight away, because it
+  holds the person's email address and the data copy and erasure would never reach a customer the
+  site does not record. If Stripe will not delete it, it stays there with nothing bought on it,
+  and the failure is logged by its type alone. An idempotency key derived from the user was
+  considered and left out: the SDK already sends one per request, and a key shared by a
+  person's later attempts would hand back a customer that has since been deleted.
 
 ## Revisit if
 
