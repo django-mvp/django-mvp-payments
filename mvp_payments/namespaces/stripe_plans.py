@@ -123,12 +123,13 @@ class PlanChoices:
 
         Returns:
             ``prices`` (``None`` when the catalogue cannot be read, including when the
-            Stripe app is not installed; each price carries ``sign_in_url``, where someone
-            not signed in is sent to choose it), ``intervals`` and ``first_interval`` for
-            the frequency switch, ``held`` (the price ids the signed-in person currently
-            subscribes to), ``ready`` (the price picked before signing in), ``signed_in``
-            and the addresses ``login_url``, ``checkout_url`` and ``subscriptions_url``,
-            with ``return_to``, the page the plans are on.
+            Stripe app is not installed; each price carries ``sign_in_url``, where
+            someone not signed in is sent to choose it), ``intervals`` and
+            ``first_interval`` for the frequency switch, ``held`` (the price ids the
+            signed-in person currently subscribes to), ``ready`` (the price picked
+            before signing in), ``signed_in`` and the addresses ``login_url``,
+            ``checkout_url`` and ``subscriptions_url``, with ``return_to``, the page
+            the plans are on.
         """
         stripe_app: Any = (
             apps.get_app_config("mvp_payments_stripe")
