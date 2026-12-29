@@ -13,7 +13,7 @@ from tests.factories import (
     UserFactory,
 )
 
-pytestmark = [pytest.mark.django_db, pytest.mark.urls("tests.urls_with_admin")]
+pytestmark = [pytest.mark.django_db]
 
 SUBSCRIPTIONS = "admin:mvp_payments_stripe_subscription_"
 CUSTOMERS = "admin:mvp_payments_stripe_customer_"

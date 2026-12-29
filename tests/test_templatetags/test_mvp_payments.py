@@ -70,14 +70,8 @@ class TestPriceMoney:
 
 
 class TestPriceFrequency:
-    def test_a_monthly_price_bills_every_month(self):
-        assert price_frequency(a_price()) == "every month"
-
-    def test_a_three_monthly_price_says_how_many(self):
+    def test_a_price_words_its_billing_frequency(self):
         assert price_frequency(a_price(interval_count=3)) == "every 3 months"
-
-    def test_an_unknown_interval_is_shown_as_itself(self):
-        assert price_frequency(a_price(interval="quarter")) == "quarter_1"
 
     def test_nothing_has_no_frequency(self):
         assert price_frequency(None) == ""

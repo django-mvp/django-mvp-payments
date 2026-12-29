@@ -7,16 +7,13 @@ list of ours (ADR 0003).
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import ClassVar
 
 from django.apps import apps
 from django.contrib.auth.models import AbstractBaseUser
-from django.utils.translation import ngettext
 
-from mvp_payments.money import Money
+from mvp_payments.money import Money, frequency_words
 
 
 @dataclass(frozen=True)
@@ -32,8 +29,6 @@ class CurrentSubscription:
         interval_count: How many intervals pass between bills.
         period_start: When the current billing period began, if recorded.
         period_end: When the current billing period ends, if recorded.
-        FREQUENCY_TRANSLATORS: How each interval Stripe can report reads in words,
-            singular and plural.
     """
 
     status: str
@@ -44,42 +39,10 @@ class CurrentSubscription:
     period_start: datetime | None
     period_end: datetime | None
 
-    FREQUENCY_TRANSLATORS: ClassVar[dict[str, Callable[[int], str]]] = {
-        "day": lambda n: ngettext("every day", "every %(count)d days", n),
-        "week": lambda n: ngettext("every week", "every %(count)d weeks", n),
-        "month": lambda n: ngettext("every month", "every %(count)d months", n),
-        "year": lambda n: ngettext("every year", "every %(count)d years", n),
-    }
-
-    @staticmethod
-    def frequency_words(interval: str, interval_count: int) -> str:
-        """Say how often something bills, in words.
-
-        An unrecognised interval is shown as itself rather than dropped (Article XV).
-
-        Args:
-            interval: The billing interval's unit, as Stripe reports it.
-            interval_count: How many intervals pass between bills.
-
-        Returns:
-            Words such as "every month" or "every 3 months" under the current language, the
-            raw ``interval_count`` form for an interval not recognised, and an empty string
-            for no interval.
-        """
-        if not interval:
-            return ""
-        translator = CurrentSubscription.FREQUENCY_TRANSLATORS.get(interval)
-        if translator is None:
-            return f"{interval}_{interval_count}"
-        text = translator(interval_count)
-        if interval_count == 1:
-            return text
-        return text % {"count": interval_count}
-
     @property
     def frequency_display(self) -> str:
         """The billing frequency in words, or the raw value where it is not recognised."""
-        return self.frequency_words(self.interval, self.interval_count)
+        return frequency_words(self.interval, self.interval_count)
 
 
 class SubscriptionReader:

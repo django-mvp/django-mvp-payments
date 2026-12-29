@@ -1,16 +1,15 @@
 """The demo's routes with this package's include removed.
 
-Mirrors ``demo/urls.py`` exactly, minus the one line a project adds to mount
-this package's pages: a project that installed the backend and this package
-but never added that line (FS-001).
+A project that installed the backend and this package but never added the line that mounts
+this package's pages (FS-001).
 """
 
-from django.urls import include, path
+from django.urls import URLResolver
 
-from demo.views import HomeView
+from demo.urls import urlpatterns as demo_urlpatterns
 
 urlpatterns = [
-    path("", HomeView.as_view(), name="home"),
-    path("", include("mvp.urls")),
-    path("accounts/", include("django.contrib.auth.urls")),
+    pattern
+    for pattern in demo_urlpatterns
+    if not (isinstance(pattern, URLResolver) and pattern.app_name == "payments")
 ]

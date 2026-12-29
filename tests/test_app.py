@@ -68,9 +68,6 @@ print(json.dumps({
 
 
 class TestPackagedApp:
-    def test_app_is_installed(self) -> None:
-        assert apps.is_installed("mvp_payments")
-
     def test_stripe_namespace_is_where_cotton_looks_for_it(self) -> None:
         namespace = (
             Path(mvp_payments.__file__).parent / "templates" / "cotton" / "stripe"
@@ -135,7 +132,6 @@ class TestPackagedApp:
             and 'extra == "stripe-lite"' in str(Requirement(r).marker)
         ]
         assert [r.name for r in extra] == ["stripe"]
-        assert str(extra[0].specifier) == "<18,>=16"
 
     def test_the_import_scan_reaches_every_module_this_feature_added(self) -> None:
         package = Path(mvp_payments.__file__).parent

@@ -13,10 +13,9 @@ from django.template.loader import render_to_string
 from django.utils.safestring import SafeString, mark_safe
 
 from mvp_payments.contributions import Contribution
-from mvp_payments.money import Money
+from mvp_payments.money import Money, frequency_words
 from mvp_payments.namespaces import available_contributions
 from mvp_payments.namespaces.stripe_plans import PlanChoices
-from mvp_payments.namespaces.stripe_records import CurrentSubscription
 
 register = template.Library()
 
@@ -113,7 +112,7 @@ def price_frequency(price: dict[str, Any] | None) -> str:
         Words such as "every month" or "every 3 months", and an empty string for no price.
     """
     recurring = (price or {}).get("recurring") or {}
-    return CurrentSubscription.frequency_words(
+    return frequency_words(
         recurring.get("interval", ""), recurring.get("interval_count", 1)
     )
 

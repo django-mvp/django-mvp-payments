@@ -1,6 +1,8 @@
 """Rendering a minor-unit amount in its own currency (Article XV)."""
 
-from mvp_payments.money import Money
+import pytest
+
+from mvp_payments.money import Money, frequency_words, interval_key
 
 
 class TestMoney:
@@ -26,3 +28,22 @@ class TestMoney:
 
     def test_a_currency_that_is_none_is_held_as_empty(self):
         assert str(Money(minor_units=2000, currency=None)) == ""
+
+
+class TestFrequencyWords:
+    @pytest.mark.parametrize(
+        ("interval", "count", "words"),
+        [
+            ("year", 1, "every year"),
+            ("month", 3, "every 3 months"),
+            ("quarter", 2, "quarter_2"),
+            ("", 1, ""),
+        ],
+    )
+    def test_each_form_of_a_frequency(self, interval, count, words):
+        assert frequency_words(interval, count) == words
+
+
+class TestIntervalKey:
+    def test_the_key_joins_the_unit_and_the_count(self):
+        assert interval_key("week", 2) == "week_2"

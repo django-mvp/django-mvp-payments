@@ -16,7 +16,7 @@ from django.urls import reverse
 from django.utils.translation import gettext
 
 from mvp_payments.contributions import APP_NAMESPACE
-from mvp_payments.namespaces.stripe_records import CurrentSubscription
+from mvp_payments.money import frequency_words, interval_key
 
 
 class PlanChoices:
@@ -33,7 +33,7 @@ class PlanChoices:
             The unit and the count, such as ``month_1``.
         """
         recurring = price["recurring"]
-        return f"{recurring['interval']}_{recurring['interval_count']}"
+        return interval_key(recurring["interval"], recurring["interval_count"])
 
     @staticmethod
     def interval_label(price: dict[str, Any]) -> str:
@@ -55,7 +55,7 @@ class PlanChoices:
                 "year": gettext("Yearly"),
             }
             return str(labels.get(recurring["interval"], recurring["interval"]))
-        return CurrentSubscription.frequency_words(
+        return frequency_words(
             recurring["interval"], recurring["interval_count"]
         ).capitalize()
 

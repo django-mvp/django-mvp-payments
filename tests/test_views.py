@@ -650,6 +650,25 @@ class TestSubscriptionPage:
         assert response.status_code == 200
         assert "active" in response.content.decode()
 
+    def test_the_queries_do_not_grow_with_the_number_of_subscriptions(
+        self, user, client_for
+    ):
+        customer = StripeCustomerFactory(user=user)
+        StripeSubscriptionFactory(customer=customer)
+        client = client_for(user)
+        url = reverse("payments:stripe-subscription")
+
+        def queries() -> int:
+            with CaptureQueriesContext(connection) as captured:
+                client.get(url)
+            return len(captured)
+
+        queries()
+        with_one = queries()
+        StripeSubscriptionFactory.create_batch(2, customer=customer)
+
+        assert queries() == with_one
+
     def test_every_subscription_the_person_holds_is_listed(self, user, client_for):
         customer = StripeCustomerFactory(user=user)
         StripeSubscriptionFactory(

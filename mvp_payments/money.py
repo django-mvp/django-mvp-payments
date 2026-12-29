@@ -1,17 +1,65 @@
-"""Render a minor-unit amount in its own currency (Articles XIV and XV).
+"""Render a minor-unit amount in its own currency, and how often it bills (Articles XIV and XV).
 
 A provider reports an amount as an integer in a currency's minor unit, and not every currency
 has two decimal places. The exponent is held here as a table rather than pulled from ``babel``
-(ADR 0004).
+(ADR 0004). A price's billing frequency is worded here too, beside the amount it goes with.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import ClassVar
 
 from django.utils.formats import number_format
+from django.utils.translation import ngettext
+
+#: How each interval Stripe can report reads in words, singular and plural.
+FREQUENCY_TRANSLATORS: dict[str, Callable[[int], str]] = {
+    "day": lambda n: ngettext("every day", "every %(count)d days", n),
+    "week": lambda n: ngettext("every week", "every %(count)d weeks", n),
+    "month": lambda n: ngettext("every month", "every %(count)d months", n),
+    "year": lambda n: ngettext("every year", "every %(count)d years", n),
+}
+
+
+def interval_key(interval: str, interval_count: int) -> str:
+    """Name a billing frequency with one string.
+
+    Args:
+        interval: The billing interval's unit, as Stripe reports it.
+        interval_count: How many intervals pass between bills.
+
+    Returns:
+        The unit and the count, such as ``month_1``.
+    """
+    return f"{interval}_{interval_count}"
+
+
+def frequency_words(interval: str, interval_count: int) -> str:
+    """Say how often something bills, in words.
+
+    An unrecognised interval is shown as itself rather than dropped (Article XV).
+
+    Args:
+        interval: The billing interval's unit, as Stripe reports it.
+        interval_count: How many intervals pass between bills.
+
+    Returns:
+        Words such as "every month" or "every 3 months" under the current language, the
+        unit and the count, such as ``quarter_2``, for an interval not recognised, and an
+        empty string for no interval.
+    """
+    if not interval:
+        return ""
+    translator = FREQUENCY_TRANSLATORS.get(interval)
+    if translator is None:
+        return interval_key(interval, interval_count)
+    text = translator(interval_count)
+    if interval_count == 1:
+        return text
+    return text % {"count": interval_count}
 
 
 @dataclass(frozen=True)

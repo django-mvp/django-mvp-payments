@@ -16,6 +16,20 @@ from mvp_compliance.personal_data import PersonalData
 from .models import Customer, Subscription
 
 
+def erase_customers(user: User) -> None:
+    """Delete the person's customer at Stripe, which cancels its subscriptions, then here.
+
+    Args:
+        user: The person whose account is being deleted.
+
+    Raises:
+        stripe.StripeError: When Stripe could not be asked, or refused, so that the
+            account's deletion fails as a whole and the person is not left being billed.
+    """  # noqa: DOC502
+    for customer in Customer.objects.filter(user=user):
+        customer.erase()
+
+
 class StripeCustomer(PersonalData):
     """Who the person is to Stripe: one record at most."""
 
@@ -37,17 +51,8 @@ class StripeCustomer(PersonalData):
         return Customer.objects.filter(user=user)
 
     def erase(self, user: User) -> None:
-        """Delete the person's customer at Stripe, which cancels its subscriptions, then here.
-
-        Args:
-            user: The person whose account is being deleted.
-
-        Raises:
-            stripe.StripeError: When Stripe could not be asked, or refused, so that the
-                account's deletion fails as a whole and the person is not left being billed.
-        """  # noqa: DOC502
-        for customer in self.get_queryset(user):
-            customer.erase()
+        """Delete the customer at Stripe, which cancels its subscriptions, then here."""
+        erase_customers(user)
 
 
 class StripeSubscriptions(PersonalData):
@@ -82,14 +87,5 @@ class StripeSubscriptions(PersonalData):
         return Subscription.objects.for_user(user)
 
     def erase(self, user: User) -> None:
-        """Delete the person's customer at Stripe, which cancels these subscriptions, then here.
-
-        Args:
-            user: The person whose account is being deleted.
-
-        Raises:
-            stripe.StripeError: When Stripe could not be asked, or refused, so that the
-                account's deletion fails as a whole and the person is not left being billed.
-        """  # noqa: DOC502
-        for customer in Customer.objects.filter(user=user):
-            customer.erase()
+        """Delete the customer at Stripe, which cancels these subscriptions, then here."""
+        erase_customers(user)

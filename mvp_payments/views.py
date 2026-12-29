@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from django.contrib.auth.mixins import AccessMixin
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ImproperlyConfigured
 from django.urls import NoReverseMatch, reverse
 from django.utils.functional import Promise
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from .contributions import Contribution, Page
 
 
-class PaymentPageView(AccessMixin, MVPTemplateView):
+class PaymentPageView(LoginRequiredMixin, MVPTemplateView):
     """One page a namespace contributes, following ``AccountCenterView``'s shape.
 
     A visitor who is not signed in is sent to sign in.
@@ -38,12 +38,6 @@ class PaymentPageView(AccessMixin, MVPTemplateView):
 
     page: Page | None = None
     contribution: Contribution | None = None
-
-    def dispatch(self, request, *args, **kwargs):
-        """Send a visitor who is not signed in to sign in."""
-        if not request.user.is_authenticated:
-            return self.handle_no_permission()
-        return super().dispatch(request, *args, **kwargs)
 
     def get_page(self) -> Page:
         """Return the page this view was built for.
