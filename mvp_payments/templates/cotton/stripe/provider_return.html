@@ -1,20 +1,11 @@
 {% load i18n %}
-{# ============================================================ #}
-{# <c-stripe.provider-return> — waiting on a payment         #}
-{#                                                                #}
-{# Props:                                                        #}
-{#   state – the page's provider_return, or None                 #}
-{#                                                                #}
-{# The provider tells the backend about a payment separately     #}
-{# from sending the reader back, so the page can be reached      #}
-{# first. While the page polls (state.poll_url), this says the   #}
-{# payment is being confirmed. Once the polls run out, it says   #}
-{# to reload later. Renders nothing when state is None.          #}
-{# ============================================================ #}
+{# @description Says a payment is on its way and not yet recorded: that it is being confirmed while the page polls, then to reload later once the polls run out. Renders nothing when there is nothing to wait for. #}
+{# @prop state:text | description:"The page's provider_return, or None." #}
+{# The provider tells the backend about a payment separately from sending the reader back, so the page can be reached first. #}
 <c-vars state />
 {% if state %}
   {% if state.poll_url %}
-    <c-alert variant="info" icon="info">
+    <c-alert variant="info" icon="info" role="status">
       {% translate "Confirming your payment with the provider. This page updates by itself in a few seconds." %}
     </c-alert>
   {% else %}

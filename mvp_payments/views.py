@@ -93,7 +93,7 @@ class SubscriptionPageView(PaymentPageView):
       ``mvp_payments.plans_urls``.
     - ``plan_switch_endpoint``: where the Stripe app's plan-switch view is mounted, which opens
       the provider's plan-change screen (ADR 0008). ``None`` for anyone with nothing current.
-    - ``provider_return``: set when the reader comes back from the provider (``?returned=N``) and
+    - ``provider_return``: set when the reader comes back from a checkout (``?returned=N``) and
       nothing current shows yet, because the webhook can arrive after the reader is back. A dict
       of ``attempt`` and ``poll_url``, which is ``None`` once ``RETURN_POLL_LIMIT`` polls are
       spent. ``None`` otherwise.

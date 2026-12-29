@@ -1,11 +1,16 @@
 {% extends "mvp/account/base.html" %}
+{% load i18n %}
 {% block account.content %}
   <c-mvp.page>
     <c-mvp.page.title :title="page.title" />
+    {# Outside the polled region, so it persists across swaps and is announced when its text changes. #}
+    <div id="mvp-payments-subscription-announcement" class="sr-only" role="status">
+      {% if request.GET.returned and subscriptions %}{% translate "Your subscription has arrived." %}{% endif %}
+    </div>
     {# Polls for itself while a payment is on its way; see provider_return. #}
     <div id="mvp-payments-subscription"
          class="flex flex-col gap-6"
-         {% if provider_return.poll_url %}hx-get="{{ provider_return.poll_url }}" hx-trigger="every 3s" hx-select="#mvp-payments-subscription" hx-swap="outerHTML"{% endif %}>
+         {% if provider_return.poll_url %}hx-get="{{ provider_return.poll_url }}" hx-trigger="every 3s" hx-select="#mvp-payments-subscription" hx-select-oob="#mvp-payments-subscription-announcement:innerHTML" hx-swap="outerHTML"{% endif %}>
       <c-stripe.provider-return :state="provider_return" />
       {% for subscription in subscriptions %}
         <c-stripe.subscription :subscription="subscription" />
@@ -14,15 +19,18 @@
           <c-stripe.no-subscription />
         {% endif %}
       {% endfor %}
-      <div class="flex flex-wrap items-start gap-3"
-           data-mvp-payments-subscription-actions>
-        <c-stripe.plans-link :url="plans_url"
-                                 :subscribed="subscriptions"
-                                 :switch_endpoint="plan_switch_endpoint" />
-        {% if subscriptions %}
-          <c-stripe.portal-link :endpoint="billing_portal_endpoint" />
-        {% endif %}
-      </div>
+      {# No second checkout is offered while a payment is still arriving. #}
+      {% if not provider_return %}
+        <div class="flex flex-wrap items-start gap-3"
+             data-mvp-payments-subscription-actions>
+          <c-stripe.plans-link :url="plans_url"
+                                   :subscribed="subscriptions"
+                                   :switch_endpoint="plan_switch_endpoint" />
+          {% if subscriptions %}
+            <c-stripe.portal-link :endpoint="billing_portal_endpoint" />
+          {% endif %}
+        </div>
+      {% endif %}
     </div>
   </c-mvp.page>
 {% endblock account.content %}
