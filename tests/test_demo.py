@@ -262,16 +262,16 @@ class TestSeedDemoAgainstTheSandbox:
             [
                 price_payload(
                     "price_yearly",
-                    self._product(),
+                    self.sandbox_product(),
                     unit_amount=3600,
                     interval="year",
                 ),
-                price_payload("price_dear", self._product(), unit_amount=999),
-                price_payload("price_cheap", self._product(), unit_amount=399),
+                price_payload("price_dear", self.sandbox_product(), unit_amount=999),
+                price_payload("price_cheap", self.sandbox_product(), unit_amount=399),
             ],
         )
         stripe_fake.respond_with_list("/v1/subscriptions", [])
-        stripe_fake.respond("GET", "/v1/products/prod_1", self._product())
+        stripe_fake.respond("GET", "/v1/products/prod_1", self.sandbox_product())
         stripe_fake.respond(
             "POST",
             "/v1/payment_methods/pm_card_visa/attach",
@@ -283,11 +283,11 @@ class TestSeedDemoAgainstTheSandbox:
         return stripe_fake
 
     @staticmethod
-    def _product():
+    def sandbox_product():
         return {**product_payload("prod_1", "Plan"), "active": True}
 
     @staticmethod
-    def _subscriptions_created(fake):
+    def subscriptions_created(fake):
         return {
             params["customer"][0]: params
             for method, path, params in fake.requests
@@ -297,7 +297,7 @@ class TestSeedDemoAgainstTheSandbox:
     def test_each_subscriber_gets_one_on_the_cheapest_monthly_price(self, sandbox):
         call_command("seed_demo")
 
-        created = self._subscriptions_created(sandbox)
+        created = self.subscriptions_created(sandbox)
         assert set(created) == {
             "cus_regular.user",
             "cus_staff.user",
@@ -315,7 +315,7 @@ class TestSeedDemoAgainstTheSandbox:
 
         call_command("seed_demo")
 
-        assert self._subscriptions_created(sandbox) == {}
+        assert self.subscriptions_created(sandbox) == {}
 
     def test_the_sdks_process_wide_key_is_never_set(self, sandbox):
         call_command("seed_demo")
