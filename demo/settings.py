@@ -51,8 +51,8 @@ SECRET_KEY = DEV_ENV.get("DEMO_SECRET_KEY") or "django-insecure-demo-project-onl
 
 DEBUG = True
 
-# Only this machine, unless `demo/.env` sets DEMO_ALLOWED_HOSTS, comma separated: the demo
-# signs in with published passwords and shows tracebacks.
+# Only this machine, unless `demo/.env` sets DEMO_ALLOWED_HOSTS, comma separated:
+# the demo signs in with published passwords and shows tracebacks.
 ALLOWED_HOSTS = [
     host.strip()
     for host in (
