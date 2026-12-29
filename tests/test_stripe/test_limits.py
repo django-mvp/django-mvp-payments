@@ -44,5 +44,17 @@ class TestRateLimit:
         limit = RateLimit("trial", limit=1, seconds=60)
         user = UserFactory()
 
-        with mock.patch.object(cache, "incr", side_effect=ValueError):
+        with (
+            mock.patch.object(cache, "add", return_value=False),
+            mock.patch.object(cache, "incr", side_effect=ValueError),
+        ):
             assert limit.allows(user)
+
+    def test_a_cache_that_stores_nothing_refuses_every_request(self, settings):
+        settings.CACHES = {
+            "default": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"}
+        }
+        limit = RateLimit("trial", limit=1, seconds=60)
+        user = UserFactory()
+
+        assert [limit.allows(user) for _ in range(3)] == [False, False, False]

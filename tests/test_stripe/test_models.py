@@ -1,5 +1,6 @@
 """The Stripe app's local copy of a customer and their subscriptions."""
 
+import logging
 import re
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -7,12 +8,15 @@ from datetime import UTC, datetime
 import pytest
 import stripe
 from django.apps import apps
-from django.contrib.auth.models import AnonymousUser, User
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
+from django.core.cache import cache
 from django.core.management import call_command
 from django.db import IntegrityError, connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.views.debug import ExceptionReporter
 
+from mvp_payments.stripe.catalogue import Catalogue
 from mvp_payments.stripe.models import Customer, Subscription
 from tests.factories import (
     StripeCustomerFactory,
@@ -419,20 +423,22 @@ class TestCustomerSync:
         assert first.startswith("SELECT") and "mvp_payments_stripe_customer" in first
 
     def test_a_failure_in_a_sync_keeps_the_customers_details_out_of_its_report(
-        self, stripe_fake, rf
+        self, stripe_fake, rf, monkeypatch
     ):
         """An error report lists each frame's locals."""
         customer = StripeCustomerFactory(stripe_id="cus_1")
-        malformed = {**subscription_payload("sub_1", "cus_1")}
-        del malformed["items"]
         stripe_fake.respond(
             "GET",
             "/v1/customers/cus_1",
             customer_payload("cus_1", email=PERSONAL_EMAIL),
         )
-        stripe_fake.respond_with_list("/v1/subscriptions", [malformed])
 
-        with pytest.raises(KeyError) as raised:
+        def fail(self, stripe_client):
+            raise RuntimeError
+
+        monkeypatch.setattr(Customer, "product_names", fail)
+
+        with pytest.raises(RuntimeError) as raised:
             customer.sync()
 
         report = ExceptionReporter(
@@ -448,6 +454,107 @@ class TestCustomerSync:
         customer.sync()
 
         assert stripe_fake.requests == []
+
+    def test_a_subscription_with_a_missing_field_is_logged_and_the_rest_are_written(
+        self, stripe_fake, caplog
+    ):
+        customer = StripeCustomerFactory(stripe_id="cus_1")
+        malformed = {**subscription_payload("sub_bad", "cus_1")}
+        del malformed["items"]
+        StripeSubscriptionFactory(customer=customer, stripe_id="sub_bad")
+        stripe_holds(
+            stripe_fake,
+            "cus_1",
+            malformed,
+            subscription_payload("sub_good", "cus_1", product="prod_a"),
+            products={"prod_a": "Pro"},
+        )
+
+        with caplog.at_level(logging.ERROR, logger="mvp_payments.stripe.models"):
+            customer.sync()
+
+        assert set(Subscription.objects.values_list("stripe_id", flat=True)) == {
+            "sub_bad",
+            "sub_good",
+        }
+        assert "sub_bad" in caplog.text
+        assert PERSONAL_EMAIL not in caplog.text
+
+    def test_product_names_come_from_the_cache_and_only_the_rest_are_asked_for(
+        self, stripe_fake
+    ):
+        cache.set(
+            Catalogue.KEY,
+            [{"id": "price_1", "product": {"id": "prod_a", "name": "Renamed"}}],
+            3600,
+        )
+        customer = StripeCustomerFactory(stripe_id="cus_1")
+        stripe_holds(
+            stripe_fake,
+            "cus_1",
+            subscription_payload("sub_1", "cus_1", product="prod_a"),
+            subscription_payload("sub_2", "cus_1", product="prod_archived"),
+            products={"prod_archived": "Archived"},
+        )
+
+        customer.sync()
+
+        assert stripe_fake.paths("GET").count("/v1/products/prod_a") == 0
+        assert stripe_fake.paths("GET").count("/v1/products/prod_archived") == 1
+        assert dict(Subscription.objects.values_list("stripe_id", "product_name")) == {
+            "sub_1": "Renamed",
+            "sub_2": "Archived",
+        }
+
+
+@pytest.mark.django_db(transaction=True)
+class TestCustomerSyncHoldsNoLockWhileStripeIsSlow:
+    @pytest.fixture
+    def transactions_open(self, stripe_fake, monkeypatch):
+        """Record, for each request to Stripe, whether a transaction was open."""
+        seen: list[tuple[str, bool]] = []
+        answer = stripe_fake.request
+
+        def spy(method, url, *args, **kwargs):
+            seen.append(
+                (url.split("?")[0].rsplit("/v1", 1)[-1], connection.in_atomic_block)
+            )
+            return answer(method, url, *args, **kwargs)
+
+        monkeypatch.setattr(stripe_fake, "request", spy)
+        return seen
+
+    def test_only_the_final_list_of_subscriptions_is_asked_inside_the_lock(
+        self, stripe_fake, transactions_open
+    ):
+        customer = StripeCustomerFactory(stripe_id="cus_1")
+        stripe_holds(
+            stripe_fake,
+            "cus_1",
+            subscription_payload("sub_1", "cus_1", product="prod_a"),
+            products={"prod_a": "Pro"},
+        )
+
+        customer.sync()
+
+        assert transactions_open == [
+            ("/customers/cus_1", False),
+            ("/subscriptions", False),
+            ("/products/prod_a", False),
+            ("/subscriptions", True),
+        ]
+
+    def test_stripe_timing_out_leaves_the_row_unlocked_and_unchanged(
+        self, stripe_fake, transactions_open
+    ):
+        customer = StripeCustomerFactory(stripe_id="cus_1")
+        stripe_fake.become_unreachable("GET", "/v1/customers/cus_1")
+
+        with pytest.raises(stripe.APIConnectionError):
+            customer.sync()
+
+        assert transactions_open == [("/customers/cus_1", False)]
+        assert Customer.objects.filter(pk=customer.pk).exists()
 
 
 @pytest.mark.django_db
@@ -774,7 +881,7 @@ class TestSubscriptionQuerySet:
     def test_a_user_who_was_never_saved_is_not_subscribed(self):
         StripeSubscriptionFactory()
 
-        assert not Subscription.objects.for_user(User()).exists()
+        assert not Subscription.objects.for_user(get_user_model()()).exists()
 
     def test_only_the_named_users_subscriptions_are_returned(self):
         mine = StripeSubscriptionFactory()

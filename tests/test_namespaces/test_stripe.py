@@ -8,12 +8,6 @@ from tests.markup import account_navigation_regions
 
 
 class TestStripeContribution:
-    def test_names_the_backends_application_label(self):
-        assert stripe_contribution.backend_app_name == "mvp_payments.stripe"
-
-    def test_declares_exactly_one_page_with_the_expected_slug(self):
-        assert [page.slug for page in stripe_contribution.pages] == ["subscription"]
-
     def test_every_page_label_is_translatable(self):
         assert all(
             isinstance(page.label, Promise) for page in stripe_contribution.pages

@@ -7,16 +7,18 @@ the interface never imports a provider app (Article XI).
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from django.apps import apps
 from django.conf import settings
+from django.contrib.auth.views import redirect_to_login
 from django.http import HttpRequest
 from django.shortcuts import resolve_url
 from django.urls import reverse
 from django.utils.translation import gettext
 
 from mvp_payments.contributions import APP_NAMESPACE
-from mvp_payments.namespaces.stripe_records import CurrentSubscription
+from mvp_payments.money import frequency_words, interval_key
 
 
 class PlanChoices:
@@ -33,7 +35,33 @@ class PlanChoices:
             The unit and the count, such as ``month_1``.
         """
         recurring = price["recurring"]
-        return f"{recurring['interval']}_{recurring['interval_count']}"
+        return interval_key(recurring["interval"], recurring["interval_count"])
+
+    @staticmethod
+    def sign_in_url(return_to: str, price_id: str) -> str:
+        """Build the address that signs someone in and returns them to their plan.
+
+        The sign-in address is the project's ``LOGIN_URL``, which may carry a query of
+        its own, with ``next`` merged into it.
+
+        Args:
+            return_to: The plans page the person chose on, as a path or an address on
+                this site. A query it already has is kept.
+            price_id: The price they picked, which the page selects when they return.
+
+        Returns:
+            The sign-in address, whose ``next`` is ``return_to`` with ``plan`` set to
+            the
+            price and the price's card as the anchor.
+        """
+        parts = urlsplit(return_to)
+        query = [(k, v) for k, v in parse_qsl(parts.query) if k != "plan"]
+        if price_id:
+            query.append(("plan", price_id))
+        target = urlunsplit(
+            parts._replace(query=urlencode(query), fragment=price_id or parts.fragment)
+        )
+        return redirect_to_login(target, settings.LOGIN_URL).url
 
     @staticmethod
     def interval_label(price: dict[str, Any]) -> str:
@@ -55,7 +83,7 @@ class PlanChoices:
                 "year": gettext("Yearly"),
             }
             return str(labels.get(recurring["interval"], recurring["interval"]))
-        return CurrentSubscription.frequency_words(
+        return frequency_words(
             recurring["interval"], recurring["interval_count"]
         ).capitalize()
 
@@ -95,11 +123,13 @@ class PlanChoices:
 
         Returns:
             ``prices`` (``None`` when the catalogue cannot be read, including when the
-            Stripe app is not installed), ``intervals`` and
+            Stripe app is not installed; each price carries ``sign_in_url``, where
+            someone not signed in is sent to choose it), ``intervals`` and
             ``first_interval`` for the frequency switch, ``held`` (the price ids the
-            signed-in person currently subscribes to), ``ready`` (the price picked before
-            signing in), ``signed_in`` and the addresses ``login_url``, ``checkout_url``
-            and ``subscriptions_url``, with ``return_to``, the page the plans are on.
+            signed-in person currently subscribes to), ``ready`` (the price picked
+            before signing in), ``signed_in`` and the addresses ``login_url``,
+            ``checkout_url`` and ``subscriptions_url``, with ``return_to``, the page
+            the plans are on.
         """
         stripe_app: Any = (
             apps.get_app_config("mvp_payments_stripe")
@@ -125,7 +155,11 @@ class PlanChoices:
                 .values_list("price_id", flat=True)
             )
         return {
-            "prices": prices,
+            "prices": prices
+            and [
+                {**price, "sign_in_url": cls.sign_in_url(request.path, price["id"])}
+                for price in prices
+            ],
             "intervals": intervals,
             "first_interval": first_interval,
             "held": held,

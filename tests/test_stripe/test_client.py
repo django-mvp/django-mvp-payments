@@ -9,7 +9,8 @@ from django.core.exceptions import ImproperlyConfigured
 from django.views.debug import ExceptionReporter
 
 from mvp_payments.stripe import client as client_module
-from mvp_payments.stripe.client import API_VERSION, TIMEOUT, client
+from mvp_payments.stripe.client import API_VERSION, client
+from mvp_payments.stripe.conf import TIMEOUT
 from tests.stripe_fake import (
     WEBHOOK_SECRET,
     customer_payload,

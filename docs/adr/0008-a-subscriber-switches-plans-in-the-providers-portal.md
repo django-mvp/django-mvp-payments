@@ -27,7 +27,7 @@ answer.
 The view belongs to the Stripe app because only the app may call Stripe (Article XI).
 
 The plans page is a separate question, and a subscriber may use it: they can buy a further plan
-([ADR 0012](0012-the-plans-page-is-open-to-everyone.md)).
+([ADR 0013](0013-the-plans-are-drawn-from-a-cached-catalogue.md)).
 
 ## Revisit if
 

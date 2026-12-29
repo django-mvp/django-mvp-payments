@@ -1,14 +1,14 @@
 """The webhook Stripe calls, and the handoffs to Stripe's own pages."""
 
 import logging
+from typing import cast
 
 import stripe
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth.models import AbstractUser
 from django.core.cache import cache
-from django.db import transaction
-from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import redirect
 from django.urls import NoReverseMatch, reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -20,7 +20,9 @@ from django.views.decorators.http import require_POST
 from stripe.params.billing_portal import SessionCreateParamsFlowData
 
 from mvp_payments.contributions import APP_NAMESPACE
+from mvp_payments.namespaces.stripe_plans import PlanChoices
 
+from . import conf
 from .catalogue import Catalogue
 from .limits import RateLimit
 from .models import Customer, Subscription
@@ -48,7 +50,7 @@ def webhook(request: HttpRequest) -> HttpResponse:
         not be asked or the signing secret is not set (so Stripe sends the event again),
         and 200 otherwise, including for events about objects the app does not keep.
     """
-    secret = getattr(settings, "MVP_PAYMENTS", {}).get("STRIPE_WEBHOOK_SECRET")
+    secret = conf.get("STRIPE_WEBHOOK_SECRET")
     if not secret:
         # An empty key would let anyone sign a request, so nothing is verified against it.
         logger.error("MVP_PAYMENTS['STRIPE_WEBHOOK_SECRET'] is not set.")
@@ -65,10 +67,9 @@ def webhook(request: HttpRequest) -> HttpResponse:
         Catalogue.clear()
 
     try:
-        with transaction.atomic():
-            customer = customer_for(event)
-            if customer is not None:
-                customer.sync()
+        customer = customer_for(event)
+        if customer is not None:
+            customer.sync()
     except stripe.StripeError as error:
         # Not logger.exception: Stripe's message can echo part of the secret key.
         logger.error(  # noqa: TRY400
@@ -89,7 +90,7 @@ def customer_for(event: stripe.Event) -> Customer | None:
 
     Raises:
         stripe.StripeError: When tying a checkout to a user needed Stripe and it failed.
-    """
+    """  # noqa: DOC502
     event_object = event.data.object
     if event.type == "checkout.session.completed":
         return Customer.from_checkout(event_object.id)
@@ -212,12 +213,15 @@ class PlanSwitchView(BillingPortalView):
 
 
 class BillingReturnView(LoginRequiredMixin, View):
-    """Where the portal sends a reader back to: refresh, then the user subscriptions page.
+    """Where Stripe sends a reader back to: refresh, then the user subscriptions page.
 
-    A change made in the portal reaches the site through Stripe's webhook, which can arrive
-    after the reader does, and a development server is not reachable from Stripe at all. So
-    the customer is synchronised on the way back. It lands with ``?returned=1``, so if the
-    change has still not arrived the page says it is being confirmed and polls for it.
+    A change made in the portal or at checkout reaches the site through Stripe's
+    webhook, which can arrive after the reader does, and a development server is not
+    reachable from Stripe at all. So the customer is synchronised on the way back. A
+    return from checkout, which carries the checkout's ``session_id``, lands with
+    ``?returned=1``, so if the payment has still not arrived the page says it is being
+    confirmed and polls for it. A return from the portal lands on the plain page: a
+    change there may leave nothing current, and no payment is awaited.
 
     Any page can make a browser send this GET, so Stripe is asked at most once per person in
     each ``REFRESH_PAUSE`` seconds. Without the pause, one account loading it in a loop spends the
@@ -234,18 +238,20 @@ class BillingReturnView(LoginRequiredMixin, View):
 
         Args:
             request: The signed-in person's GET. Coming back from checkout it carries
-                ``session_id``, which ties a first purchase to the person when the webhook
-                has not yet done so.
+                ``session_id``, which only marks the return as one from checkout.
 
         Returns:
-            A redirect to the user subscriptions page. A Stripe failure does not stop it: the
-            webhook is still coming, as it is when the pause leaves Stripe unasked.
+            A redirect to the user subscriptions page, marked as a return from checkout
+            when
+            it was one. A Stripe failure does not stop it: the webhook is still coming,
+            as it
+            is when the pause leaves Stripe unasked.
         """
         if cache.add(
             f"mvp_payments_stripe:returned:{request.user.pk}", 1, self.REFRESH_PAUSE
         ):
             try:
-                customer = self.get_customer(request)
+                customer = Customer.for_user(request.user)
                 if customer is not None:
                     customer.sync()
             except stripe.StripeError as error:
@@ -254,28 +260,10 @@ class BillingReturnView(LoginRequiredMixin, View):
                     request.user.pk,
                     type(error).__name__,
                 )
-        return redirect(reverse(f"{APP_NAMESPACE}:stripe-subscription") + "?returned=1")
-
-    def get_customer(self, request: HttpRequest) -> Customer | None:
-        """Find the customer to refresh, tying a checkout's purchase to the person if need be.
-
-        Args:
-            request: The signed-in person's GET.
-
-        Returns:
-            The person's customer. When they have none and the request names a checkout
-            session, the customer that session created, if it was made for this person.
-
-        Raises:
-            stripe.StripeError: When Stripe could not be asked, or refused.
-        """
-        customer = Customer.for_user(request.user)
-        session_id = request.GET.get("session_id")
-        if customer is None and session_id:
-            customer = Customer.from_checkout(session_id)
-            if customer is not None and customer.user_id != request.user.pk:
-                return None
-        return customer
+        target = reverse(f"{APP_NAMESPACE}:stripe-subscription")
+        if request.GET.get("session_id"):
+            target += "?returned=1"
+        return redirect(target)
 
 
 class CheckoutView(LoginRequiredMixin, View):
@@ -294,6 +282,37 @@ class CheckoutView(LoginRequiredMixin, View):
     """
 
     rate_limit = RateLimit("checkout", limit=10, seconds=60)
+
+    def handle_no_permission(self) -> HttpResponseRedirect:
+        """Send someone who is not signed in somewhere that works after they sign in.
+
+        The checkout address answers only a POST, so signing in cannot bring anyone back
+        to it. A person whose session ended before they pressed "Choose" is sent to sign
+        in and then back to the plans page with the plan they chose selected. Anyone
+        else reaching the address, by a bookmark or a reload, is sent to the plans page.
+
+        Returns:
+            A redirect to sign in, or to the plans page.
+        """
+        request = self.request
+        if request.method != "POST":
+            return redirect(self.get_return_to(request))
+        return redirect(
+            PlanChoices.sign_in_url(
+                self.get_return_to(request), request.POST.get("price", "")
+            )
+        )
+
+    def get(self, request: HttpRequest) -> HttpResponse:
+        """Send a signed-in person who opens the checkout address to the plans page.
+
+        Args:
+            request: The signed-in person's GET.
+
+        Returns:
+            A redirect to the plans page.
+        """
+        return redirect(self.get_return_to(request))
 
     def post(self, request: HttpRequest) -> HttpResponse:
         """Send the reader to Stripe's checkout for the price, or back with a message.
@@ -335,7 +354,7 @@ class CheckoutView(LoginRequiredMixin, View):
         )
         try:
             url = Customer.start_checkout(
-                request.user,
+                cast("AbstractUser", request.user),
                 price_id,
                 success_url,
                 request.build_absolute_uri(return_to),

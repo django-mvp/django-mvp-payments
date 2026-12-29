@@ -1,6 +1,6 @@
 # ADR 0016 — An organisation's places are its subscription's quantity
 
-**Status:** accepted, not yet implemented
+**Status:** accepted, not yet implemented. Amends [ADR 0010](0010-the-package-ships-its-own-stripe-app.md), which named billing for teams as growth to resist. A place is a quantity on a subscription that Stripe already prices and prorates, so the app still computes nothing and builds no billing screen.
 
 ## Decision
 

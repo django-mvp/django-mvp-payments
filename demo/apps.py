@@ -1,10 +1,12 @@
 """App configuration for the demo project."""
 
+from typing import Any
+
 from django.apps import AppConfig, apps
 from django.db.models.signals import post_migrate
 
 
-def name_the_site(sender, **kwargs):
+def name_the_site(sender: AppConfig, **kwargs: Any) -> None:
     """Give the example site this project's name.
 
     The application shell puts the site's name in every page title and in the

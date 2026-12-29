@@ -5,7 +5,7 @@ application namespace, so a project gets every installed backend's pages
 from one include line::
 
     urlpatterns = [
-        path("payments/", include("mvp_payments.urls")),
+        path("account/billing/", include("mvp_payments.urls")),
     ]
 """
 

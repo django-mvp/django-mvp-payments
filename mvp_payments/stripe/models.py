@@ -7,10 +7,12 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
+from typing import Any
 
 import stripe
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AbstractBaseUser, AbstractUser, AnonymousUser
 from django.db import IntegrityError, models, transaction
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext_lazy as _
@@ -22,7 +24,8 @@ from stripe.params.billing_portal import (
 )
 from stripe.params.checkout import SessionCreateParams as CheckoutSessionCreateParams
 
-from .client import client
+from .catalogue import Catalogue
+from .client import client, is_missing
 
 logger = logging.getLogger(__name__)
 
@@ -64,10 +67,11 @@ class Customer(models.Model):
         verbose_name_plural = _("Stripe customers")
 
     def __str__(self) -> str:
+        """Name the customer by Stripe's identifier for it."""
         return self.stripe_id
 
     @classmethod
-    def for_user(cls, user) -> Customer | None:
+    def for_user(cls, user: AbstractBaseUser | AnonymousUser) -> Customer | None:
         """Find the customer tied to a user.
 
         Args:
@@ -81,7 +85,7 @@ class Customer(models.Model):
         return cls.objects.filter(user=user).first()
 
     @classmethod
-    def client_reference(cls, user) -> str:
+    def client_reference(cls, user: AbstractUser) -> str:
         """Build the reference a page hands to Stripe's checkout for a signed-in user.
 
         Stripe carries it through checkout and returns it on the completed session, which is
@@ -98,7 +102,7 @@ class Customer(models.Model):
         return f"{user.pk}_{cls.signature(user.pk)}"
 
     @staticmethod
-    def signature(pk, secret: str | bytes | None = None) -> str:
+    def signature(pk: int | str, secret: str | bytes | None = None) -> str:
         """Sign a user's primary key for a checkout reference.
 
         Args:
@@ -113,7 +117,7 @@ class Customer(models.Model):
         ).hexdigest()
 
     @classmethod
-    def verifies(cls, pk, presented: str) -> bool:
+    def verifies(cls, pk: int | str, presented: str) -> bool:
         """Say whether a reference's signature was made for this primary key.
 
         A checkout can stay open for a day, so a signature made before ``SECRET_KEY`` was
@@ -146,7 +150,7 @@ class Customer(models.Model):
 
         Raises:
             stripe.StripeError: When Stripe could not be asked, or refused.
-        """
+        """  # noqa: DOC502
         session = client().v1.checkout.sessions.retrieve(session_id)
         if session.mode != "subscription" or not session.client_reference_id:
             return None
@@ -189,7 +193,7 @@ class Customer(models.Model):
 
     @classmethod
     def start_checkout(
-        cls, user, price_id: str, success_url: str, cancel_url: str
+        cls, user: AbstractUser, price_id: str, success_url: str, cancel_url: str
     ) -> str:
         """Ask Stripe for a subscription Checkout Session for a signed-in user.
 
@@ -211,7 +215,7 @@ class Customer(models.Model):
 
         Raises:
             stripe.StripeError: When Stripe could not be asked, or refused.
-        """
+        """  # noqa: DOC503
         customer = cls.for_user(user) or cls.make_for(user)
         params: CheckoutSessionCreateParams = {
             "mode": "subscription",
@@ -225,10 +229,7 @@ class Customer(models.Model):
         try:
             return cls.checkout_url(params)
         except stripe.InvalidRequestError as error:
-            gone = error.code == "resource_missing" and error.param in (
-                None,
-                "customer",
-            )
+            gone = is_missing(error) and error.param in (None, "customer")
             if not gone:
                 raise
             customer.sync()
@@ -238,7 +239,7 @@ class Customer(models.Model):
         return cls.checkout_url(params)
 
     @classmethod
-    def make_for(cls, user) -> Customer:
+    def make_for(cls, user: AbstractUser) -> Customer:
         """Ask Stripe to make a customer for a user who has none, and record it.
 
         Two checkouts started at once can both make one. The first recorded is the
@@ -254,7 +255,7 @@ class Customer(models.Model):
 
         Raises:
             stripe.StripeError: When Stripe could not be asked, or refused. Nothing is recorded.
-        """
+        """  # noqa: DOC502
         params: CustomerCreateParams = {}
         if user.email:
             params["email"] = user.email
@@ -287,7 +288,7 @@ class Customer(models.Model):
 
         Raises:
             stripe.StripeError: When Stripe could not be asked, refused, or sent no address.
-        """
+        """  # noqa: DOC503
         url = client().v1.checkout.sessions.create(params=params).url
         if url is None:
             raise stripe.APIError("Stripe sent no checkout address.")
@@ -307,7 +308,7 @@ class Customer(models.Model):
 
         Raises:
             stripe.StripeError: When Stripe could not be asked, or refused.
-        """
+        """  # noqa: DOC502
         params: SessionCreateParams = {
             "customer": self.stripe_id,
             "return_url": return_url,
@@ -354,11 +355,7 @@ class Customer(models.Model):
         try:
             client().v1.customers.delete(self.stripe_id)
         except stripe.StripeError as error:
-            gone = (
-                isinstance(error, stripe.InvalidRequestError)
-                and error.code == "resource_missing"
-            )
-            if not gone:
+            if not is_missing(error):
                 raise stripe.StripeError(
                     f"Stripe did not delete customer {self.stripe_id}: "
                     f"{type(error).__name__}."
@@ -369,74 +366,147 @@ class Customer(models.Model):
     def sync(self) -> None:
         """Bring this customer's subscriptions into step with what Stripe holds now.
 
-        The only place subscription rows are written (Article XI). The customer's row is
-        locked first, so two webhooks for one customer cannot write an older state over a
-        newer one. When Stripe no longer has the customer, the row and its subscriptions are
-        deleted. Rows Stripe did not return are deleted.
+        The only place subscription rows are written (Article XI). Stripe is asked
+        first, with no lock and no transaction held: the customer, the subscriptions,
+        and the name of each product the catalogue does not already hold. Then the
+        customer's row is locked, the subscriptions are listed once more and written, so
+        two webhooks for one customer cannot write an older state over a newer one and
+        the lock is never held across a slow call. When Stripe no longer has the
+        customer, the row and its subscriptions are deleted. Rows Stripe did not return
+        are deleted.
 
-        Each subscription's price and billing period are read from its first item. Stripe's
-        checkout creates subscriptions with exactly one item, and a project that builds
-        subscriptions with several has outgrown this app (ADR 0010).
+        Each subscription's price and billing period are read from its first item.
+        Stripe's checkout creates subscriptions with exactly one item, and a project
+        that builds subscriptions with several has outgrown this app (ADR 0010). A
+        subscription that lacks a field the app reads is logged and left as it was, and
+        the others are still written.
+
+        A product's name is read when its subscription is synced, so a rename at Stripe
+        reaches an existing subscription the next time its customer is synced.
 
         Raises:
             stripe.StripeError: When Stripe could not be asked, or refused. Nothing changes.
-        """
+        """  # noqa: DOC503
+        if not Customer.objects.filter(pk=self.pk).exists():
+            return
+        stripe_client = client()
+        try:
+            remote = stripe_client.v1.customers.retrieve(self.stripe_id)
+        except stripe.InvalidRequestError as error:
+            if not is_missing(error):
+                raise
+            Customer.objects.filter(pk=self.pk).delete()
+            return
+        if getattr(remote, "deleted", False):
+            Customer.objects.filter(pk=self.pk).delete()
+            return
+        product_names = self.product_names(stripe_client)
+
         with transaction.atomic():
             try:
                 customer = Customer.objects.select_for_update().get(pk=self.pk)
             except Customer.DoesNotExist:
                 return
-            stripe_client = client()
-            try:
-                remote = stripe_client.v1.customers.retrieve(customer.stripe_id)
-            except stripe.InvalidRequestError as error:
-                if error.code != "resource_missing":
-                    raise
-                customer.delete()
-                return
-            if getattr(remote, "deleted", False):
-                customer.delete()
-                return
-
-            # Not expanded: Stripe refuses an expansion this deep (data.items.data.price.product).
             listed = stripe_client.v1.subscriptions.list(
                 params={"customer": customer.stripe_id, "status": "all", "limit": 100}
             )
             remote_subscriptions = list(listed.auto_paging_iter())
-            product_names = {
-                product_id: stripe_client.v1.products.retrieve(product_id).name
-                for product_id in {
-                    subscription["items"]["data"][0]["price"]["product"]
-                    for subscription in remote_subscriptions
-                }
-            }
             for subscription in remote_subscriptions:
-                item = subscription["items"]["data"][0]
-                price = item["price"]
+                try:
+                    defaults = customer.subscription_fields(
+                        subscription, product_names, stripe_client
+                    )
+                except (KeyError, IndexError, TypeError) as error:
+                    logger.error(  # noqa: TRY400
+                        "Could not read Stripe subscription %s: %s: %s.",
+                        subscription["id"],
+                        type(error).__name__,
+                        error,
+                    )
+                    continue
                 Subscription.objects.update_or_create(
-                    stripe_id=subscription["id"],
-                    defaults={
-                        "customer": customer,
-                        "status": subscription["status"],
-                        "price_id": price["id"],
-                        "product_name": product_names[price["product"]],
-                        "amount": price["unit_amount"],
-                        "currency": price["currency"],
-                        "interval": price["recurring"]["interval"],
-                        "interval_count": price["recurring"]["interval_count"],
-                        "current_period_start": from_epoch(
-                            item["current_period_start"]
-                        ),
-                        "current_period_end": from_epoch(item["current_period_end"]),
-                        "cancel_at_period_end": subscription["cancel_at_period_end"],
-                        "ended_at": from_epoch(subscription["ended_at"]),
-                    },
+                    stripe_id=subscription["id"], defaults=defaults
                 )
             customer.subscriptions.exclude(
                 stripe_id__in=[
                     subscription["id"] for subscription in remote_subscriptions
                 ]
             ).delete()
+
+    @sensitive_variables()
+    def product_names(self, stripe_client: stripe.StripeClient) -> dict[str, str]:
+        """Name every product this customer's subscriptions are for, unlocked.
+
+        The names come from the catalogue when the cache holds it, which has every
+        active product. Only a product it lacks, such as an archived one a cancelled
+        subscription was bought on, is asked of Stripe.
+
+        Args:
+            stripe_client: The client to ask Stripe with.
+
+        Returns:
+            Each product's identifier and name.
+        """
+        listed = stripe_client.v1.subscriptions.list(
+            params={"customer": self.stripe_id, "status": "all", "limit": 100}
+        )
+        needed = set()
+        for subscription in listed.auto_paging_iter():
+            try:
+                needed.add(subscription["items"]["data"][0]["price"]["product"])
+            except (KeyError, IndexError, TypeError):
+                continue
+        names = {
+            price["product"]["id"]: price["product"]["name"]
+            for price in Catalogue.cached()
+        }
+        for product_id in needed - names.keys():
+            names[product_id] = stripe_client.v1.products.retrieve(product_id).name
+        return names
+
+    @sensitive_variables()
+    def subscription_fields(
+        self,
+        subscription: stripe.Subscription,
+        product_names: dict[str, str],
+        stripe_client: stripe.StripeClient,
+    ) -> dict[str, Any]:
+        """Read the fields of one subscription's row from what Stripe reported.
+
+        Args:
+            subscription: The subscription as Stripe returned it.
+            product_names: Each known product's identifier and name.
+            stripe_client: The client to ask for a product that is not named yet.
+
+        Returns:
+            The values of the subscription's row.
+
+        Raises:
+            KeyError: If the subscription lacks a field the row needs.
+            IndexError: If it has no items.
+            TypeError: If a field has a different shape than the app reads.
+        """  # noqa: DOC502
+        item = subscription["items"]["data"][0]
+        price = item["price"]
+        product_id = price["product"]
+        if product_id not in product_names:
+            product_names[product_id] = stripe_client.v1.products.retrieve(
+                product_id
+            ).name
+        return {
+            "customer": self,
+            "status": subscription["status"],
+            "price_id": price["id"],
+            "product_name": product_names[product_id],
+            "amount": price["unit_amount"],
+            "currency": price["currency"],
+            "interval": price["recurring"]["interval"],
+            "interval_count": price["recurring"]["interval_count"],
+            "current_period_start": from_epoch(item["current_period_start"]),
+            "current_period_end": from_epoch(item["current_period_end"]),
+            "cancel_at_period_end": subscription["cancel_at_period_end"],
+            "ended_at": from_epoch(subscription["ended_at"]),
+        }
 
 
 def from_epoch(seconds: int | None) -> datetime | None:
@@ -454,7 +524,7 @@ def from_epoch(seconds: int | None) -> datetime | None:
 class SubscriptionQuerySet(models.QuerySet["Subscription"]):
     """Queries over subscriptions."""
 
-    def for_user(self, user) -> SubscriptionQuerySet:
+    def for_user(self, user: AbstractBaseUser | AnonymousUser) -> SubscriptionQuerySet:
         """Limit to one user's subscriptions.
 
         Args:
@@ -510,6 +580,8 @@ class Subscription(models.Model):
         cancel_at_period_end: Whether the subscription ends when the period does.
         ended_at: When the subscription ended, if it has.
         updated: When the row was last written.
+        objects: The queryset methods that find a user's subscriptions and those that
+            count.
     """
 
     class Status(models.TextChoices):
@@ -612,4 +684,5 @@ class Subscription(models.Model):
         verbose_name_plural = _("Stripe subscriptions")
 
     def __str__(self) -> str:
+        """Name the subscription by Stripe's identifier for it."""
         return self.stripe_id

@@ -41,7 +41,9 @@ user subscribed?" without calling Stripe.
    python manage.py migrate
    ```
 
-5. Run the project's checks. A missing setting is reported by name:
+5. Run the project's checks. A missing or misspelt setting is reported by name, and so is an
+   install that is slightly wrong: `mvp` listed before `mvp_payments`, `mvp_payments.urls` not
+   included, or a cache that suits one process only:
 
    ```bash
    python manage.py check
@@ -68,6 +70,8 @@ expires. To show it sooner, [send Stripe's product and price events to the
 webhook](point-stripe-at-the-webhook.md) and run `stripe_sync`, which both clear the list. They
 run in other processes than the page, so they reach it only when your default cache is shared
 across processes (Redis, Memcached, a database or a file cache), not a local-memory or dummy one.
+The same cache counts each person's checkout and portal requests, so a cache that keeps nothing
+refuses them all. The checks warn about both.
 
 The app is on while it is in `INSTALLED_APPS` and off when it is not. A project that installs the
 extra but leaves the app out gets no tables, no pages and no URLs from it.

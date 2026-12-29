@@ -85,4 +85,4 @@ It is a constraint on this repository's own development environment and on the d
 ## What this feature does not need to research
 
 The pages this feature contributes render a heading and nothing else, so nothing here reads a
-subscription, a price or a currency. The backend's data shapes are the concern of R2, R3 and R5.
+subscription, a price or a currency. The backend's data shapes are the concern of R2.

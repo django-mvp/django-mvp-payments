@@ -125,7 +125,12 @@ extension = "html"
 [tool.ruff]
 extend = "ruff-base.toml"
 
-[tool.ruff.lint.per-file-ignores]
+[tool.ruff.lint]
+# pydoclint reads its own `# noqa: DOC...` comments, which ruff would otherwise remove as
+# unused.
+external = ["DOC"]
+
+[tool.ruff.lint.extend-per-file-ignores]
 "tests/*" = ["S101", "S105", "S106", "B017", "A001", "RUF059"]
 # The demo project is a demonstration target, never deployed: its settings carry
 # a literal SECRET_KEY on purpose.
@@ -157,16 +162,16 @@ ignore_missing_model_attributes = "True"
 # templates and settings rather than a module.
 non-mirror-paths = ["tests/test_app.py", "tests/test_demo.py", "tests/test_components/", "tests/test_static/"]
 
+[tool.forge.docs]
+# The contribution standards illustrate general rules with names of Django's own hooks, such as
+# `dispatch`. They are not documentation of this package's API, so its names are not checked
+# against them.
+record-paths = ["docs/contributing/"]
+
 [tool.deptry]
 extend_exclude = ["tests/", "demo/", "docs/"]
 
 [tool.deptry.per_rule_ignores]
-# django-mvp is a real runtime dependency that no Python module here imports.
-# This package depends on it at the template and theme level: components render
-# inside django-mvp's layout and take their appearance from the daisyUI theme it
-# supplies. Dropping the dependency would leave every component unstyled while
-# every import still resolved.
-DEP002 = ["django-mvp"]
 # django-mvp-compliance is imported only by mvp_payments/stripe/personal_data.py,
 # which nothing imports unless a project names its kinds in
 # MVP_COMPLIANCE_PERSONAL_DATA. Such a project has django-mvp-compliance

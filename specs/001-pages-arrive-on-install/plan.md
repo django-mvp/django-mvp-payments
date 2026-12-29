@@ -16,7 +16,7 @@ the page it sits on fails.
 
 The drf-stripe namespace declares three pages — subscription, plans and billing — each a
 login-required view over django-mvp's page classes, rendering a heading inside the Account Center
-layout. Filling them is R2, R3 and R5.
+layout. Filling them is part of R2.
 
 ## Technical Context
 

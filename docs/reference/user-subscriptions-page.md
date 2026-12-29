@@ -51,7 +51,8 @@ disagree with the rest of your application on the day the app's line moved. See
 
 `provider_return`
 : Set when the reader has just paid and nothing current shows yet: the page was reached with
-  `?returned=N`, which marks the reader as just back from the provider's checkout. A dict with
+  `?returned=N`, which marks the reader as just back from the provider's checkout. A return from the
+  portal or a plan switch carries no marker. A dict with
   `attempt`, the `N` the page was reached with, and `poll_url`, the address the subscription region
   polls, or `None` once the polls have run out. `None` on an ordinary visit and whenever a
   subscription is showing. See [Coming back from the provider](#coming-back-from-the-provider).
@@ -71,7 +72,7 @@ for, since the Stripe app records one price per subscription.
 | `amount` | A `Money` for what it costs per billing interval, or `None` for a price with no fixed amount. |
 | `interval` | The unit it bills in, as Stripe reports it: `day`, `week`, `month` or `year`. |
 | `interval_count` | How many intervals pass between bills. |
-| `frequency_display` | The billing frequency in words, such as "every month" or "every 3 months", under the active language. An interval this table does not recognise is returned as `interval_count`'s raw form, such as `quarter_1`, rather than dropped. |
+| `frequency_display` | The billing frequency in words, such as "every month" or "every 3 months", under the active language. An interval this table does not recognise is returned as the unit and the count joined by an underscore, `"{interval}_{interval_count}"` such as `quarter_1`, rather than dropped. `mvp_payments.money.frequency_words(interval, interval_count)` builds it, and `interval_key(interval, interval_count)` builds the joined form. |
 | `period_start` | When the current billing period began, or `None` where nothing is recorded. |
 | `period_end` | When it ends, or `None`. |
 
@@ -222,10 +223,12 @@ so the page they land on can be reached before the app has heard. Somebody who h
 be told they have no subscription.
 
 A checkout started from the plans page already does this. Its success address is
-`payments:stripe-billing-return`, which sends the buyer on to the user subscriptions page with
-`?returned=1` on the address, and there is nothing to set. Only a checkout your project builds
-itself needs the instruction: where a buyer lands after paying is the success address of that
-checkout, so point it at that return view, or at the user subscriptions page with `?returned=1`.
+`payments:stripe-billing-return?session_id=...`, which sends the buyer on to the user subscriptions
+page with `?returned=1` on the address, and there is nothing to set. The `session_id` is only the
+mark of a return from checkout: it is never looked up. Only a checkout your project builds itself
+needs the instruction: where a buyer lands after paying is the success address of that checkout, so
+point it at that return view with a `session_id`, or at the user subscriptions page with
+`?returned=1`.
 
 On that visit, with nothing current showing yet, the page says the payment is being confirmed
 instead of saying there is no subscription, and polls for it with htmx, which django-mvp already
@@ -235,18 +238,25 @@ counts up `returned`, a value that is not a positive whole number counting as th
 `SubscriptionPageView.RETURN_POLL_LIMIT` polls (five). After the last one the page says the payment
 has not reached the site yet and to reload later.
 
+While the page waits it offers no way to choose a plan, since a second checkout started now
+would be a second payment. The waiting message is a polite status message, not an alert, so a
+screen reader reads it when it is free to. A visually hidden live region,
+`#mvp-payments-subscription-announcement`, sits outside the polled region, so it survives the swaps;
+each poll also fetches its contents, and it says the subscription has arrived once it has.
+
 Once a subscription is showing, `?returned` changes nothing. Reloading the page afterwards shows
 it as normal.
 
 What makes a payment or a change arrive is Stripe's webhook reaching the Stripe app, and this only
 covers the seconds in between.
 
-The billing portal is sent back to a view of the Stripe app instead, at `stripe/return/`, named
-`payments:stripe-billing-return`. It runs `Customer.sync()` for the signed-in person, so the plan
-they just chose in the portal is already recorded, and redirects to this page with `?returned=1`.
-When Stripe cannot be asked it redirects anyway, and the page waits for the webhook. A person with
-no customer is redirected without Stripe being asked, and so is anyone who came back through it in
-the last ten seconds. This is what lets a development server,
+The billing portal and the plan switch are sent back to a view of the Stripe app instead, at
+`stripe/return/`, named `payments:stripe-billing-return`. It runs `Customer.sync()` for the
+signed-in person, so the plan they just chose in the portal is already recorded, and redirects to
+this page without `?returned`: a change in the portal, such as a cancellation, awaits no payment,
+and the page shows what is current. When Stripe cannot be asked it redirects anyway, and the page
+waits for the webhook. A person with no customer is redirected without Stripe being asked, and so
+is anyone who came back through it in the last ten seconds. This is what lets a development server,
 which Stripe cannot reach, show a change straight away.
 
 ## Replacing the page
@@ -263,13 +273,18 @@ precede `mvp` (see the README's Install step).
 
 ```html
 {% extends "mvp/account/base.html" %}
+{% load i18n %}
 {% block account.content %}
   <c-mvp.page>
     <c-mvp.page.title :title="page.title" />
+    {# Outside the polled region, so it persists across swaps and is announced when its text changes. #}
+    <div id="mvp-payments-subscription-announcement" class="sr-only" role="status">
+      {% if request.GET.returned and subscriptions %}{% translate "Your subscription has arrived." %}{% endif %}
+    </div>
     {# Polls for itself while a payment is on its way; see provider_return. #}
     <div id="mvp-payments-subscription"
          class="flex flex-col gap-6"
-         {% if provider_return.poll_url %}hx-get="{{ provider_return.poll_url }}" hx-trigger="every 3s" hx-select="#mvp-payments-subscription" hx-swap="outerHTML"{% endif %}>
+         {% if provider_return.poll_url %}hx-get="{{ provider_return.poll_url }}" hx-trigger="every 3s" hx-select="#mvp-payments-subscription" hx-select-oob="#mvp-payments-subscription-announcement:innerHTML" hx-swap="outerHTML"{% endif %}>
       <c-stripe.provider-return :state="provider_return" />
       {% for subscription in subscriptions %}
         <c-stripe.subscription :subscription="subscription" />
@@ -278,15 +293,18 @@ precede `mvp` (see the README's Install step).
           <c-stripe.no-subscription />
         {% endif %}
       {% endfor %}
-      <div class="flex flex-wrap items-start gap-3"
-           data-mvp-payments-subscription-actions>
-        <c-stripe.plans-link :url="plans_url"
-                           :subscribed="subscriptions"
-                           :switch_endpoint="plan_switch_endpoint" />
-        {% if subscriptions %}
-          <c-stripe.portal-link :endpoint="billing_portal_endpoint" />
-        {% endif %}
-      </div>
+      {# No second checkout is offered while a payment is still arriving. #}
+      {% if not provider_return %}
+        <div class="flex flex-wrap items-start gap-3"
+             data-mvp-payments-subscription-actions>
+          <c-stripe.plans-link :url="plans_url"
+                               :subscribed="subscriptions"
+                               :switch_endpoint="plan_switch_endpoint" />
+          {% if subscriptions %}
+            <c-stripe.portal-link :endpoint="billing_portal_endpoint" />
+          {% endif %}
+        </div>
+      {% endif %}
     </div>
   </c-mvp.page>
 {% endblock account.content %}

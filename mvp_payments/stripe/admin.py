@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from django.contrib import admin
 from django.contrib.auth import get_user_model
+from django.db import models
 from django.http import HttpRequest
 from django.utils.translation import gettext_lazy as _
 
@@ -36,7 +37,9 @@ class ReadOnlyAdmin(admin.ModelAdmin):
         """
         return False
 
-    def has_change_permission(self, request: HttpRequest, obj=None) -> bool:
+    def has_change_permission(
+        self, request: HttpRequest, obj: models.Model | None = None
+    ) -> bool:
         """Refuse changing, to everyone.
 
         Args:
@@ -48,7 +51,9 @@ class ReadOnlyAdmin(admin.ModelAdmin):
         """
         return False
 
-    def has_delete_permission(self, request: HttpRequest, obj=None) -> bool:
+    def has_delete_permission(
+        self, request: HttpRequest, obj: models.Model | None = None
+    ) -> bool:
         """Refuse deleting from this app's own pages, and defer to Django elsewhere.
 
         Django drops the bulk delete action from a list on which this returns ``False``.

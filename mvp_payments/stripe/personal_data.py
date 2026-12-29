@@ -8,10 +8,26 @@ this package imports this module, so a project without django-mvp-compliance nev
 
 from __future__ import annotations
 
+from django.contrib.auth.models import AbstractUser
+from django.db.models import QuerySet
 from django.utils.translation import gettext_lazy as _
 from mvp_compliance.personal_data import PersonalData
 
 from .models import Customer, Subscription
+
+
+def erase_customers(user: AbstractUser) -> None:
+    """Delete the person's customer at Stripe and here, cancelling its subscriptions.
+
+    Args:
+        user: The person whose account is being deleted.
+
+    Raises:
+        stripe.StripeError: When Stripe could not be asked, or refused, so that the
+            account's deletion fails as a whole and the person is not left being billed.
+    """  # noqa: DOC502
+    for customer in Customer.objects.filter(user_id=user.pk):
+        customer.erase()
 
 
 class StripeCustomer(PersonalData):
@@ -23,7 +39,7 @@ class StripeCustomer(PersonalData):
     fields = ["stripe_id", "created"]
     single = True
 
-    def get_queryset(self, user):
+    def get_queryset(self, user: AbstractUser) -> QuerySet:
         """Return the person's customer.
 
         Args:
@@ -32,20 +48,11 @@ class StripeCustomer(PersonalData):
         Returns:
             Their customer, or no rows when they have none.
         """
-        return Customer.objects.filter(user=user)
+        return Customer.objects.filter(user_id=user.pk)
 
-    def erase(self, user):
-        """Delete the person's customer at Stripe, which cancels its subscriptions, then here.
-
-        Args:
-            user: The person whose account is being deleted.
-
-        Raises:
-            stripe.StripeError: When Stripe could not be asked, or refused, so that the
-                account's deletion fails as a whole and the person is not left being billed.
-        """
-        for customer in self.get_queryset(user):
-            customer.erase()
+    def erase(self, user: AbstractUser) -> None:
+        """Delete the customer at Stripe, which cancels its subscriptions, then here."""
+        erase_customers(user)
 
 
 class StripeSubscriptions(PersonalData):
@@ -68,7 +75,7 @@ class StripeSubscriptions(PersonalData):
         "ended_at",
     ]
 
-    def get_queryset(self, user):
+    def get_queryset(self, user: AbstractUser) -> QuerySet:
         """Return the person's subscriptions.
 
         Args:
@@ -79,15 +86,6 @@ class StripeSubscriptions(PersonalData):
         """
         return Subscription.objects.for_user(user)
 
-    def erase(self, user):
-        """Delete the person's customer at Stripe, which cancels these subscriptions, then here.
-
-        Args:
-            user: The person whose account is being deleted.
-
-        Raises:
-            stripe.StripeError: When Stripe could not be asked, or refused, so that the
-                account's deletion fails as a whole and the person is not left being billed.
-        """
-        for customer in Customer.objects.filter(user=user):
-            customer.erase()
+    def erase(self, user: AbstractUser) -> None:
+        """Delete the customer at Stripe, cancelling these subscriptions, then here."""
+        erase_customers(user)

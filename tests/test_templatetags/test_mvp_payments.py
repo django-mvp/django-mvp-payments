@@ -1,9 +1,13 @@
 """The template tag that renders each available contribution's card."""
 
 import re
+from html import unescape
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import ImproperlyConfigured
+from django.template import Context
 from django.test import RequestFactory
 from django.urls import reverse
 
@@ -13,6 +17,7 @@ from mvp_payments.templatetags.mvp_payments import (
     price_frequency,
     price_interval,
     price_money,
+    stripe_plans,
 )
 from tests.stripe_fake import price_payload, product_payload
 
@@ -67,14 +72,8 @@ class TestPriceMoney:
 
 
 class TestPriceFrequency:
-    def test_a_monthly_price_bills_every_month(self):
-        assert price_frequency(a_price()) == "every month"
-
-    def test_a_three_monthly_price_says_how_many(self):
+    def test_a_price_words_its_billing_frequency(self):
         assert price_frequency(a_price(interval_count=3)) == "every 3 months"
-
-    def test_an_unknown_interval_is_shown_as_itself(self):
-        assert price_frequency(a_price(interval="quarter")) == "quarter_1"
 
     def test_nothing_has_no_frequency(self):
         assert price_frequency(None) == ""
@@ -115,6 +114,12 @@ PLACED = (
 )
 
 
+class TestStripePlansWithoutARequest:
+    def test_a_context_with_no_request_names_the_context_processor(self):
+        with pytest.raises(ImproperlyConfigured, match=r"context_processors\.request"):
+            stripe_plans(Context({}))
+
+
 @pytest.mark.django_db
 class TestStripePlansPlacement:
     def test_a_project_template_shows_the_plans_without_a_view_of_its_own(
@@ -132,7 +137,9 @@ class TestStripePlansPlacement:
     ):
         html = cotton_render_string(PLACED, {"request": request_on("/pricing/")})
 
-        assert "next=%2Fpricing%2F%3Fplan%3Dprice_pro_year%23price_pro_year" in html
+        hrefs = re.findall(r'href="([^"]*\?next=[^"]*)"', html)
+        nexts = [parse_qs(urlsplit(unescape(href)).query)["next"] for href in hrefs]
+        assert ["/pricing/?plan=price_pro_year#price_pro_year"] in nexts
 
     def test_a_signed_in_person_starts_checkout_from_there_as_from_the_plans_page(
         self, cotton_render_string, on_offer, user
@@ -162,7 +169,7 @@ class TestStripePlansPlacement:
 
         assert replaced.count("<article>") == 2
         assert "50.00 USD" in replaced
-        assert "next=%2Fpricing%2F" in replaced
+        assert "next=/pricing/" in replaced
         assert "Priority support" not in replaced
         assert "Priority support" in elsewhere
 

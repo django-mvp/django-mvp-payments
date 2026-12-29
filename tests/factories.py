@@ -5,14 +5,14 @@ registry the same way the package does.
 """
 
 import factory
-from django.contrib.auth.models import User
+from django.conf import settings
 
 
 class UserFactory(factory.django.DjangoModelFactory):
     """Not a Stripe model — the plumbing a customer needs a person to attach to."""
 
     class Meta:
-        model = User
+        model = settings.AUTH_USER_MODEL
 
     username = factory.Sequence(lambda n: f"person-{n}")
 

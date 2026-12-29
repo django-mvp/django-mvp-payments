@@ -11,19 +11,24 @@ browser.
 import importlib.util
 import re
 from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import patch
 
 import pytest
+import stripe
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.management import call_command
 
+from demo import settings as demo_settings
 from mvp_payments.stripe.catalogue import Catalogue
 from mvp_payments.stripe.models import Customer as StripeCustomer
 from mvp_payments.stripe.models import Subscription as StripeSubscription
 from tests.factories import StripeSubscriptionFactory
-from tests.stripe_fake import customer_payload
+from tests.stripe_fake import (
+    customer_payload,
+    price_payload,
+    product_payload,
+    subscription_payload,
+)
 
 SANDBOX_SUBSCRIBER_NAMES = ("regular.user", "staff.user", "other.subscriber")
 
@@ -54,6 +59,31 @@ def load_demo_settings():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+class TestDemoReach:
+    def test_only_this_machine_may_reach_the_demo_unless_the_environment_lists_more(
+        self, monkeypatch
+    ):
+        monkeypatch.setenv("DEMO_ALLOWED_HOSTS", "")
+
+        assert load_demo_settings().ALLOWED_HOSTS == [
+            "localhost",
+            "127.0.0.1",
+            "[::1]",
+        ]
+
+    def test_the_hosts_the_environment_lists_are_the_ones_allowed(self, monkeypatch):
+        monkeypatch.setenv("DEMO_ALLOWED_HOSTS", "devserver, demo.example")
+
+        assert load_demo_settings().ALLOWED_HOSTS == ["devserver", "demo.example"]
+
+    def test_the_secret_key_comes_from_the_environment_when_it_is_there(
+        self, monkeypatch
+    ):
+        monkeypatch.setenv("DEMO_SECRET_KEY", "not-the-published-one")
+
+        assert load_demo_settings().SECRET_KEY == "not-the-published-one"
 
 
 class TestDemoWebhookSecret:
@@ -218,62 +248,80 @@ class TestSeedDemoAgainstTheSandbox:
             stripe_fake.respond(
                 "GET", f"/v1/customers/cus_{name}", customer_payload(f"cus_{name}")
             )
+            stripe_fake.respond(
+                "POST", f"/v1/customers/cus_{name}", customer_payload(f"cus_{name}")
+            )
+        stripe_fake.respond_with_list("/v1/customers", [])
+        stripe_fake.respond_by(
+            "POST",
+            "/v1/customers",
+            lambda params: customer_payload(f"cus_{params['name'][0]}"),
+        )
+        stripe_fake.respond_with_list(
+            "/v1/prices",
+            [
+                price_payload(
+                    "price_yearly",
+                    self.sandbox_product(),
+                    unit_amount=3600,
+                    interval="year",
+                ),
+                price_payload("price_dear", self.sandbox_product(), unit_amount=999),
+                price_payload("price_cheap", self.sandbox_product(), unit_amount=399),
+            ],
+        )
         stripe_fake.respond_with_list("/v1/subscriptions", [])
-        stripe_module = "demo.management.commands.seed_demo.stripe"
-        with (
-            patch(f"{stripe_module}.Customer") as customer,
-            patch(f"{stripe_module}.Price") as price,
-            patch(f"{stripe_module}.Subscription") as subscription,
-            patch(f"{stripe_module}.PaymentMethod") as payment_method,
-        ):
-            customer.list.return_value = SimpleNamespace(data=[])
-            customer.create.side_effect = lambda email, name: SimpleNamespace(
-                id=f"cus_{name}"
-            )
-            price.list.return_value = SimpleNamespace(
-                data=[
-                    self._price("price_yearly", 3600, "year"),
-                    self._price("price_dear", 999, "month"),
-                    self._price("price_cheap", 399, "month"),
-                ]
-            )
-            subscription.list.return_value = SimpleNamespace(data=[])
-            payment_method.attach.return_value = SimpleNamespace(id="pm_visa")
-            yield SimpleNamespace(subscription=subscription)
+        stripe_fake.respond("GET", "/v1/products/prod_1", self.sandbox_product())
+        stripe_fake.respond(
+            "POST",
+            "/v1/payment_methods/pm_card_visa/attach",
+            {"id": "pm_visa", "object": "payment_method"},
+        )
+        stripe_fake.respond(
+            "POST", "/v1/subscriptions", subscription_payload("sub_1", "cus_x")
+        )
+        return stripe_fake
 
     @staticmethod
-    def _price(price_id, amount, interval):
-        return SimpleNamespace(
-            id=price_id,
-            unit_amount=amount,
-            recurring=SimpleNamespace(interval=interval, interval_count=1),
-        )
+    def sandbox_product():
+        return {**product_payload("prod_1", "Plan"), "active": True}
+
+    @staticmethod
+    def subscriptions_created(fake):
+        return {
+            params["customer"][0]: params
+            for method, path, params in fake.requests
+            if (method, path) == ("POST", "/v1/subscriptions")
+        }
 
     def test_each_subscriber_gets_one_on_the_cheapest_monthly_price(self, sandbox):
         call_command("seed_demo")
 
-        created = {
-            call.kwargs["customer"]: call.kwargs
-            for call in sandbox.subscription.create.call_args_list
-        }
+        created = self.subscriptions_created(sandbox)
         assert set(created) == {
             "cus_regular.user",
             "cus_staff.user",
             "cus_other.subscriber",
         }
-        for kwargs in created.values():
-            assert kwargs["items"] == [{"price": "price_cheap"}]
-        assert created["cus_staff.user"]["trial_period_days"] == 14
+        for params in created.values():
+            assert params["items[0][price]"] == ["price_cheap"]
+        assert created["cus_staff.user"]["trial_period_days"] == ["14"]
         assert "trial_period_days" not in created["cus_regular.user"]
 
     def test_somebody_already_subscribed_is_not_given_a_second(self, sandbox):
-        sandbox.subscription.list.return_value = SimpleNamespace(
-            data=[SimpleNamespace(status="active")]
+        sandbox.respond_with_list(
+            "/v1/subscriptions", [subscription_payload("sub_held", "cus_x")]
         )
 
         call_command("seed_demo")
 
-        sandbox.subscription.create.assert_not_called()
+        assert self.subscriptions_created(sandbox) == {}
+
+    def test_the_sdks_process_wide_key_is_never_set(self, sandbox):
+        call_command("seed_demo")
+
+        assert sandbox.requests
+        assert stripe.api_key is None
 
     def test_plans_primed_by_an_offline_run_are_forgotten(self, sandbox):
         cache.set(Catalogue.KEY, [{"id": "price_demo_regular"}], 3600)
@@ -311,3 +359,13 @@ class TestSeedDemoAgainstTheSandbox:
             "other.subscriber": "cus_other.subscriber",
         }
         assert "/v1/customers/cus_regular.user" in stripe_fake.paths("GET")
+
+
+@pytest.mark.django_db
+class TestDemoSettings:
+    def test_the_demo_passes_every_system_check_even_a_warning(self, settings):
+        # The suite keeps its cache in memory; the demo's own is the one a
+        # reader runs on.
+        settings.CACHES = demo_settings.CACHES
+
+        call_command("check", fail_level="WARNING")

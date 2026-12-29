@@ -31,14 +31,14 @@ import django
 
 django.setup()
 
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import Client
 from django.test.utils import setup_test_environment
 
 setup_test_environment()
 call_command("migrate", verbosity=0, run_syncdb=True)
-User.objects.create_user(username="person", password="password")
+get_user_model().objects.create_user(username="person", password="password")
 client = Client()
 client.login(username="person", password="password")
 response = client.get("/account/")
@@ -56,7 +56,7 @@ import django
 
 django.setup()
 
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import Client
 from django.test.utils import setup_test_environment
@@ -67,7 +67,7 @@ from tests.factories import StripeSubscriptionFactory
 setup_test_environment()
 call_command("migrate", verbosity=0, run_syncdb=True)
 
-user = User.objects.create_user(username="person", password="password")
+user = get_user_model().objects.create_user(username="person", password="password")
 StripeSubscriptionFactory(
     customer__user=user,
     status="active",
@@ -650,6 +650,25 @@ class TestSubscriptionPage:
         assert response.status_code == 200
         assert "active" in response.content.decode()
 
+    def test_the_queries_do_not_grow_with_the_number_of_subscriptions(
+        self, user, client_for
+    ):
+        customer = StripeCustomerFactory(user=user)
+        StripeSubscriptionFactory(customer=customer)
+        client = client_for(user)
+        url = reverse("payments:stripe-subscription")
+
+        def queries() -> int:
+            with CaptureQueriesContext(connection) as captured:
+                client.get(url)
+            return len(captured)
+
+        queries()
+        with_one = queries()
+        StripeSubscriptionFactory.create_batch(2, customer=customer)
+
+        assert queries() == with_one
+
     def test_every_subscription_the_person_holds_is_listed(self, user, client_for):
         customer = StripeCustomerFactory(user=user)
         StripeSubscriptionFactory(
@@ -835,6 +854,52 @@ class TestComingBackFromTheProvider:
         content = _content_region(response.content.decode())
         assert "Your payment hasn't reached this site yet." in content
         assert "You don't have an active subscription." not in content
+
+    def test_no_way_to_choose_another_plan_is_offered_while_a_payment_is_awaited(
+        self, logged_in_client
+    ):
+        ordinary = self._page(logged_in_client).content.decode()
+        confirming = self._page(logged_in_client, "?returned=1").content.decode()
+        reload_later = self._page(
+            logged_in_client, f"?returned={SubscriptionPageView.RETURN_POLL_LIMIT}"
+        ).content.decode()
+
+        actions = "data-mvp-payments-subscription-actions"
+        assert actions in ordinary
+        assert actions not in confirming
+        assert actions not in reload_later
+
+    def test_confirming_is_a_polite_status_message_not_an_interruption(
+        self, logged_in_client
+    ):
+        content = self._page(logged_in_client, "?returned=1").content.decode()
+
+        assert re.search(r'<div role="status" class="[^"]*\balert\b', content)
+
+    ANNOUNCEMENT = re.compile(
+        r"<div "
+        r'id="mvp-payments-subscription-announcement"[^>]*role="status">(.*?)</div>',
+        re.DOTALL,
+    )
+
+    def test_the_announcement_region_is_outside_the_polled_one_and_empty_while_waiting(
+        self, logged_in_client
+    ):
+        waiting = self._page(logged_in_client, "?returned=1").content.decode()
+
+        oob = 'hx-select-oob="#mvp-payments-subscription-announcement:innerHTML"'
+        assert oob in self._region(self._page(logged_in_client, "?returned=1"))
+        assert self.ANNOUNCEMENT.search(waiting).group(1).strip() == ""
+        assert waiting.index("mvp-payments-subscription-announcement") < waiting.index(
+            'id="mvp-payments-subscription"'
+        )
+
+    def test_the_announcement_region_says_something_once_the_subscription_has_arrived(
+        self, subscribed_client
+    ):
+        arrived = self._page(subscribed_client, "?returned=2").content.decode()
+
+        assert self.ANNOUNCEMENT.search(arrived).group(1).strip() != ""
 
     def test_with_a_subscription_showing_there_is_nothing_to_wait_for(
         self, subscribed_client

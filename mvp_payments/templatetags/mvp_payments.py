@@ -8,14 +8,14 @@ extension point here, not a class.
 from typing import Any
 
 from django import template
+from django.core.exceptions import ImproperlyConfigured
 from django.template.loader import render_to_string
 from django.utils.safestring import SafeString, mark_safe
 
 from mvp_payments.contributions import Contribution
-from mvp_payments.money import Money
+from mvp_payments.money import Money, frequency_words
 from mvp_payments.namespaces import available_contributions
 from mvp_payments.namespaces.stripe_plans import PlanChoices
-from mvp_payments.namespaces.stripe_records import CurrentSubscription
 
 register = template.Library()
 
@@ -71,8 +71,19 @@ def stripe_plans(context: template.Context) -> dict[str, Any]:
 
     Returns:
         What ``PlanChoices.for_request`` returns for this request.
+
+    Raises:
+        ImproperlyConfigured: If the context holds no request, because the request
+            context processor is not installed.
     """
-    return PlanChoices.for_request(context["request"])
+    request = context.get("request")
+    if request is None:
+        raise ImproperlyConfigured(
+            "{% stripe_plans %} needs the request in the template context. Add "
+            "'django.template.context_processors.request' to the template engine's "
+            "context processors, or pass 'request' when rendering."
+        )
+    return PlanChoices.for_request(request)
 
 
 @register.filter
@@ -101,7 +112,7 @@ def price_frequency(price: dict[str, Any] | None) -> str:
         Words such as "every month" or "every 3 months", and an empty string for no price.
     """
     recurring = (price or {}).get("recurring") or {}
-    return CurrentSubscription.frequency_words(
+    return frequency_words(
         recurring.get("interval", ""), recurring.get("interval_count", 1)
     )
 

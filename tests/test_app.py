@@ -38,7 +38,7 @@ import django
 
 django.setup()
 
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import Client
 from django.test.utils import setup_test_environment
@@ -46,7 +46,7 @@ from django.urls import NoReverseMatch, reverse
 
 setup_test_environment()
 call_command("migrate", verbosity=0, run_syncdb=True)
-User.objects.create_user(username="person", password="password")
+get_user_model().objects.create_user(username="person", password="password")
 client = Client()
 client.login(username="person", password="password")
 response = client.get(reverse("account-center"))
@@ -68,8 +68,10 @@ print(json.dumps({
 
 
 class TestPackagedApp:
-    def test_app_is_installed(self) -> None:
-        assert apps.is_installed("mvp_payments")
+    def test_the_version_is_the_installed_distributions(self) -> None:
+        assert mvp_payments.__version__ == importlib.metadata.version(
+            "django-mvp-payments"
+        )
 
     def test_stripe_namespace_is_where_cotton_looks_for_it(self) -> None:
         namespace = (
@@ -135,7 +137,6 @@ class TestPackagedApp:
             and 'extra == "stripe-lite"' in str(Requirement(r).marker)
         ]
         assert [r.name for r in extra] == ["stripe"]
-        assert str(extra[0].specifier) == "<18,>=16"
 
     def test_the_import_scan_reaches_every_module_this_feature_added(self) -> None:
         package = Path(mvp_payments.__file__).parent

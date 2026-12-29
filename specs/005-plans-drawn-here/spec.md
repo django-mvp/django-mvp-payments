@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-22
 
-**Status**: Draft
+**Status**: Delivered
 
 **Serves**: G1 (a project using a supported payment provider gets that provider's pages, looking like the rest of its django-mvp site, without building them), G2 (at least one payment provider is supported, with the records behind its pages kept by this package)
 

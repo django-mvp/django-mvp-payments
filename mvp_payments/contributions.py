@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from django.apps import apps
+from django.core.exceptions import ImproperlyConfigured
 from django.urls import NoReverseMatch, URLPattern, path, reverse
 from django.utils.functional import Promise
 from mvp.menus import AccountCenterMenu, MenuGroup, MenuItem
@@ -62,6 +63,25 @@ class Contribution:
     card_template: str
     group_label: str | Promise
 
+    def __post_init__(self) -> None:
+        """Refuse a contribution that could not be routed or shown.
+
+        Raises:
+            ImproperlyConfigured: If it declares no pages, or two pages share a slug.
+        """
+        if not self.pages:
+            raise ImproperlyConfigured(
+                f"The {self.namespace!r} contribution declares no pages, so it has "
+                "nothing to route and no page to head its card."
+            )
+        slugs = [page.slug for page in self.pages]
+        duplicated = sorted({slug for slug in slugs if slugs.count(slug) > 1})
+        if duplicated:
+            raise ImproperlyConfigured(
+                f"The {self.namespace!r} contribution declares the slug "
+                f"{duplicated[0]!r} on more than one page."
+            )
+
     def is_available(self) -> bool:
         """Report whether this namespace's backend is installed.
 
@@ -101,10 +121,9 @@ class Contribution:
         The address a reader sees carries no backend name. Collision safety
         lives in the URL *name*, which does carry the namespace (ADR 0002).
 
-        Every page is routed, including one kept out of the navigation. The
-        view is handed this contribution as well as its own page, which is
-        how a page addresses a sibling without a second copy of the URL-name
-        format living in a template.
+        Every page is routed. The view is handed this contribution as well as its own
+        page, which is how a page addresses a sibling without a second copy of the
+        URL-name format living in a template.
 
         Returns:
             One URL pattern per page.
@@ -136,7 +155,7 @@ class Contribution:
         raise LookupError(f"{self.namespace} declares no page with slug {slug!r}")
 
     def register(self) -> None:
-        """Add this namespace's group, holding one entry per navigated page.
+        """Add this namespace's group, holding one entry per page.
 
         One labelled group rather than a run of entries at the top level,
         because the Account Center is shared with whatever else a project

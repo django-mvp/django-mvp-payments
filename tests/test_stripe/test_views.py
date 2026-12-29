@@ -1,10 +1,12 @@
 """The webhook, and the handoffs to Stripe's billing portal."""
 
 import logging
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.contrib.messages import get_messages
 from django.core.cache import cache
+from django.db import connection
 from django.urls import reverse
 from django.views.debug import ExceptionReporter
 
@@ -324,7 +326,7 @@ class TestWebhookEvents:
         assert (response.status_code, response.content) == (500, b"")
         assert Subscription.objects.get().status == "active"
 
-    def test_a_checkout_that_fails_part_way_leaves_no_customer_behind(
+    def test_a_checkout_whose_sync_fails_keeps_the_customer_so_the_retry_only_syncs(
         self, deliver, stripe_fake
     ):
         user = UserFactory()
@@ -347,7 +349,60 @@ class TestWebhookEvents:
         )
 
         assert response.status_code == 500
-        assert Customer.objects.count() == 0
+        assert Customer.objects.get().user == user
+
+
+@pytest.mark.django_db
+class TestWebhookWithAnUnexpectedSubscription:
+    def test_a_subscription_missing_a_field_is_answered_200_so_stripe_stops_retrying(
+        self, deliver, stripe_fake
+    ):
+        StripeCustomerFactory(stripe_id="cus_1")
+        malformed = {**subscription_payload("sub_1", "cus_1")}
+        del malformed["items"]
+        stripe_now_holds(stripe_fake, "cus_1", malformed)
+
+        response = deliver(subscription_event("updated"))
+
+        assert response.status_code == 200
+
+
+@pytest.mark.django_db(transaction=True)
+class TestWebhookHoldsNoTransactionWhileStripeIsAsked:
+    def test_tying_a_checkout_to_a_user_is_done_outside_any_transaction(
+        self, deliver, stripe_fake, monkeypatch
+    ):
+        user = UserFactory()
+        stripe_fake.respond(
+            "GET",
+            "/v1/checkout/sessions/cs_1",
+            checkout_session_payload(
+                "cs_1",
+                client_reference_id=Customer.client_reference(user),
+                customer="cus_new",
+            ),
+        )
+        stripe_now_holds(
+            stripe_fake, "cus_new", subscription_payload("sub_new", "cus_new")
+        )
+        seen = []
+        answer = stripe_fake.request
+
+        def spy(method, url, *args, **kwargs):
+            seen.append(connection.in_atomic_block)
+            return answer(method, url, *args, **kwargs)
+
+        monkeypatch.setattr(stripe_fake, "request", spy)
+
+        deliver(
+            event_payload(
+                "checkout.session.completed",
+                checkout_session_payload("cs_1", client_reference_id="x", customer="x"),
+            )
+        )
+
+        assert seen[:-1] == [False] * (len(seen) - 1)
+        assert seen[-1] is True
 
 
 @pytest.mark.django_db
@@ -462,15 +517,17 @@ class TestWebhookKeepsSecretsOut:
         self.assert_no_secret_anywhere(response, caplog, secrets)
 
     def test_an_unexpected_failure_after_verifying_keeps_the_signing_secret_out_of_its_report(
-        self, deliver, rf, stripe_fake
+        self, deliver, rf, stripe_fake, monkeypatch
     ):
         """The report an admin email or an error tracker builds lists each frame's locals."""
         StripeCustomerFactory(stripe_id="cus_1")
-        malformed = {**subscription_payload("sub_1", "cus_1")}
-        del malformed["items"]
-        stripe_now_holds(stripe_fake, "cus_1", malformed)
 
-        with pytest.raises(KeyError) as raised:
+        def fail(self):
+            raise RuntimeError
+
+        monkeypatch.setattr(Customer, "sync", fail)
+
+        with pytest.raises(RuntimeError) as raised:
             deliver(subscription_event("updated"))
 
         report = ExceptionReporter(
@@ -700,10 +757,20 @@ class TestBillingReturn:
         response = client.get(self.url)
 
         assert response.status_code == 302
-        assert response.url == reverse("payments:stripe-subscription") + "?returned=1"
+        assert response.url == reverse("payments:stripe-subscription")
         assert list(customer.subscriptions.values_list("stripe_id", flat=True)) == [
             "sub_new"
         ]
+
+    def test_a_return_from_checkout_is_marked_so_the_page_waits_for_the_payment(
+        self, stripe_fake, client, user
+    ):
+        client.force_login(user)
+
+        response = client.get(self.url, {"session_id": "cs_1"})
+
+        assert response.url == reverse("payments:stripe-subscription") + "?returned=1"
+        assert stripe_fake.requests == []
 
     def test_somebody_with_no_customer_is_sent_on_without_asking_stripe(
         self, stripe_fake, client, user
@@ -712,7 +779,7 @@ class TestBillingReturn:
 
         response = client.get(self.url)
 
-        assert response.url == reverse("payments:stripe-subscription") + "?returned=1"
+        assert response.url == reverse("payments:stripe-subscription")
         assert stripe_fake.requests == []
 
     def test_stripe_being_unreachable_still_sends_the_reader_on(
@@ -725,7 +792,7 @@ class TestBillingReturn:
         response = client.get(self.url)
 
         assert response.status_code == 302
-        assert response.url == reverse("payments:stripe-subscription") + "?returned=1"
+        assert response.url == reverse("payments:stripe-subscription")
 
     def test_only_the_signed_in_persons_customer_is_refreshed(
         self, stripe_fake, client, user
@@ -758,25 +825,7 @@ class TestBillingReturn:
 
         response = client.get(self.url)
 
-        assert response.url == reverse("payments:stripe-subscription") + "?returned=1"
-        assert len(stripe_fake.requests) == asked
-
-    def test_coming_back_again_with_a_session_straight_away_does_not_ask_stripe_again(
-        self, stripe_fake, client, user
-    ):
-        stripe_fake.respond(
-            "GET",
-            "/v1/checkout/sessions/cs_1",
-            checkout_session_payload(
-                "cs_1", client_reference_id=f"{user.pk}_forged", customer="cus_new"
-            ),
-        )
-        client.force_login(user)
-        client.get(self.url, {"session_id": "cs_1"})
-        asked = len(stripe_fake.requests)
-
-        client.get(self.url, {"session_id": "cs_1"})
-
+        assert response.url == reverse("payments:stripe-subscription")
         assert len(stripe_fake.requests) == asked
 
     def test_the_pause_is_each_persons_own(self, stripe_fake, client, user):
@@ -807,70 +856,6 @@ class TestBillingReturn:
         client.get(self.url)
 
         assert stripe_fake.paths("GET").count("/v1/customers/cus_mine") == 2
-
-    def bought(self, stripe_fake, user, *, reference_user=None, customer="cus_new"):
-        reference = Customer.client_reference(reference_user or user)
-        stripe_fake.respond(
-            "GET",
-            "/v1/checkout/sessions/cs_1",
-            checkout_session_payload(
-                "cs_1", client_reference_id=reference, customer=customer
-            ),
-        )
-        stripe_now_holds(
-            stripe_fake, customer, subscription_payload("sub_new", customer)
-        )
-
-    def test_a_purchase_is_tied_to_the_person_and_synced_before_the_redirect(
-        self, stripe_fake, client, user
-    ):
-        self.bought(stripe_fake, user)
-        client.force_login(user)
-
-        response = client.get(self.url, {"session_id": "cs_1"})
-
-        assert response.url == reverse("payments:stripe-subscription") + "?returned=1"
-        customer = Customer.objects.get(user=user)
-        assert customer.stripe_id == "cus_new"
-        assert list(customer.subscriptions.values_list("stripe_id", flat=True)) == [
-            "sub_new"
-        ]
-
-    def test_a_person_who_has_a_customer_does_not_ask_stripe_about_the_session(
-        self, stripe_fake, client, user
-    ):
-        StripeCustomerFactory(user=user, stripe_id="cus_mine")
-        stripe_now_holds(
-            stripe_fake, "cus_mine", subscription_payload("sub_new", "cus_mine")
-        )
-        client.force_login(user)
-
-        client.get(self.url, {"session_id": "cs_1"})
-
-        assert "/v1/checkout/sessions/cs_1" not in stripe_fake.paths()
-
-    def test_a_session_made_for_somebody_else_ties_nothing_to_this_person(
-        self, stripe_fake, client, user
-    ):
-        other = UserFactory()
-        self.bought(stripe_fake, user, reference_user=other)
-        client.force_login(user)
-
-        response = client.get(self.url, {"session_id": "cs_1"})
-
-        assert response.url == reverse("payments:stripe-subscription") + "?returned=1"
-        assert not Customer.objects.filter(user=user).exists()
-        assert not Subscription.objects.exists()
-
-    def test_stripe_being_unreachable_for_the_session_still_sends_the_reader_on(
-        self, stripe_fake, client, user
-    ):
-        stripe_fake.become_unreachable("GET", "/v1/checkout/sessions/cs_1")
-        client.force_login(user)
-
-        response = client.get(self.url, {"session_id": "cs_1"})
-
-        assert response.url == reverse("payments:stripe-subscription") + "?returned=1"
 
 
 SESSIONS = "/v1/checkout/sessions"
@@ -981,6 +966,29 @@ class TestCheckout:
         assert response.url.startswith(reverse("account_login"))
         assert stripe_fake.requests == []
 
+    def test_signing_in_after_a_lapsed_session_comes_back_to_the_plan_that_was_chosen(
+        self, client, db
+    ):
+        response = self.post(client)
+
+        query = parse_qs(urlsplit(response.url).query)
+        assert query["next"] == ["/plans/?plan=price_pro#price_pro"]
+
+    def test_an_address_on_another_site_is_not_returned_to_after_signing_in(
+        self, client, db
+    ):
+        response = self.post(client, return_to="https://elsewhere.example/plans/")
+
+        query = parse_qs(urlsplit(response.url).query)
+        assert query["next"] == ["/plans/?plan=price_pro#price_pro"]
+
+    def test_opening_the_checkout_address_signed_out_goes_to_the_plans_page(
+        self, client, db
+    ):
+        response = client.get(self.url)
+
+        assert (response.status_code, response.url) == (302, "/plans/")
+
     def test_after_ten_checkouts_in_a_minute_the_person_is_sent_back_with_a_warning(
         self, checkout_created, client, user
     ):
@@ -1010,10 +1018,14 @@ class TestCheckout:
 
         assert response.url == "https://checkout.stripe.com/c/pay/cs_1"
 
-    def test_a_get_is_refused(self, checkout_created, client, user):
+    def test_a_get_goes_to_the_plans_page_and_never_asks_stripe(
+        self, checkout_created, client, user
+    ):
         client.force_login(user)
 
-        assert client.get(self.url).status_code == 405
+        response = client.get(self.url)
+
+        assert (response.status_code, response.url) == (302, "/plans/")
         assert checkout_created.requests == []
 
     def test_a_post_without_the_csrf_token_is_refused(self, checkout_created, user):

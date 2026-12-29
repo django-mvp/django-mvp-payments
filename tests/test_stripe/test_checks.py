@@ -3,8 +3,27 @@
 import pytest
 from django.core.checks import run_checks
 
+# Django checks every model's fields, and a JSON field asks the database whether it
+# can store one.
+pytestmark = pytest.mark.django_db
+
 SECRET = "sk_test_a_secret_value_that_must_not_be_printed"
 WEBHOOK = "whsec_a_secret_value_that_must_not_be_printed"
+
+
+LOCMEM = "django.core.cache.backends.locmem.LocMemCache"
+DUMMY = "django.core.cache.backends.dummy.DummyCache"
+
+
+@pytest.fixture(autouse=True)
+def shared_cache(settings, tmp_path):
+    """Keep entries where every worker could read them, which no check warns about."""
+    settings.CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+            "LOCATION": str(tmp_path),
+        }
+    }
 
 
 def stripe_findings():
@@ -78,18 +97,66 @@ class TestSettingsChecks:
 
 class TestCacheCheck:
     def test_a_dummy_default_cache_is_warned_about(self, settings):
-        settings.CACHES = {
-            "default": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"}
-        }
+        settings.CACHES = {"default": {"BACKEND": DUMMY}}
 
         findings = stripe_findings()
 
         assert [finding.id for finding in findings] == ["mvp_payments_stripe.W001"]
         assert "CACHES" in findings[0].msg
 
-    def test_a_cache_that_keeps_things_is_not_warned_about(self, settings):
-        settings.CACHES = {
-            "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
+    def test_a_local_memory_cache_is_warned_about(self, settings):
+        settings.CACHES = {"default": {"BACKEND": LOCMEM}}
+
+        assert [finding.id for finding in stripe_findings()] == [
+            "mvp_payments_stripe.W003"
+        ]
+
+    def test_a_cache_the_workers_share_is_not_warned_about(self):
+        assert stripe_findings() == []
+
+
+class TestSettingsShape:
+    def test_a_setting_that_is_not_a_dictionary_is_an_error_not_a_crash(self, settings):
+        settings.MVP_PAYMENTS = "sk_test_oops"
+
+        assert [finding.id for finding in stripe_findings()] == [
+            "mvp_payments_stripe.E003"
+        ]
+
+    @pytest.mark.parametrize("value", [None, "3600", 0, -5, 1.5, True])
+    @pytest.mark.parametrize("name", ["STRIPE_TIMEOUT", "STRIPE_CATALOGUE_TIMEOUT"])
+    def test_a_timeout_that_is_not_a_positive_integer_is_an_error(
+        self, settings, name, value
+    ):
+        settings.MVP_PAYMENTS = {
+            "STRIPE_SECRET_KEY": SECRET,
+            "STRIPE_WEBHOOK_SECRET": WEBHOOK,
+            name: value,
+        }
+
+        findings = stripe_findings()
+
+        assert [finding.id for finding in findings] == ["mvp_payments_stripe.E004"]
+        assert name in findings[0].msg
+
+    def test_a_misspelt_key_is_warned_about_with_the_one_it_resembles(self, settings):
+        settings.MVP_PAYMENTS = {
+            "STRIPE_SECRET_KEY": SECRET,
+            "STRIPE_WEBHOOK_SECRET": WEBHOOK,
+            "STRIPE_CATALOG_TIMEOUT": 60,
+        }
+
+        findings = stripe_findings()
+
+        assert [finding.id for finding in findings] == ["mvp_payments_stripe.W002"]
+        assert "STRIPE_CATALOGUE_TIMEOUT" in findings[0].hint
+
+    def test_the_documented_timeouts_raise_nothing(self, settings):
+        settings.MVP_PAYMENTS = {
+            "STRIPE_SECRET_KEY": SECRET,
+            "STRIPE_WEBHOOK_SECRET": WEBHOOK,
+            "STRIPE_TIMEOUT": 30,
+            "STRIPE_CATALOGUE_TIMEOUT": 120,
         }
 
         assert stripe_findings() == []

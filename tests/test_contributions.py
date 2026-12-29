@@ -1,7 +1,10 @@
 """``Contribution``: what one namespace puts into the Account Center."""
 
+from dataclasses import replace
+
 import pytest
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.test import override_settings
 from django.urls import reverse
 
@@ -44,6 +47,18 @@ def _make_contribution(app_label="mvp_payments.stripe", namespace="fixture-names
         card_template="mvp_payments/card.html",
         group_label="Fixture payments",
     )
+
+
+class TestContributionValidation:
+    def test_a_contribution_with_no_pages_is_refused_when_it_is_made(self):
+        with pytest.raises(ImproperlyConfigured, match="no pages"):
+            replace(_make_contribution(), pages=())
+
+    def test_two_pages_with_one_slug_are_refused_when_it_is_made(self):
+        page = _make_contribution().pages[0]
+
+        with pytest.raises(ImproperlyConfigured, match="'one'"):
+            replace(_make_contribution(), pages=(page, page))
 
 
 class TestContribution:
@@ -257,7 +272,7 @@ import django
 django.setup()
 
 from django.apps import apps
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import Client
 from django.test.utils import setup_test_environment
@@ -271,7 +286,7 @@ apps.get_app_config("mvp_payments").ready()
 
 setup_test_environment()
 call_command("migrate", verbosity=0, run_syncdb=True)
-User.objects.create_user(username="person", password="password")
+get_user_model().objects.create_user(username="person", password="password")
 client = Client()
 client.login(username="person", password="password")
 response = client.get(reverse("account-center"))

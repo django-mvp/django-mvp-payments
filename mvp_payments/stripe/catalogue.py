@@ -6,10 +6,10 @@ import logging
 from typing import Any
 
 import stripe
-from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
 
+from . import conf
 from .client import client
 
 logger = logging.getLogger(__name__)
@@ -27,13 +27,24 @@ class Catalogue:
 
     Attributes:
         KEY: The cache key the list is kept under.
+        GENERATION_KEY: The cache key of a count that ``clear()`` raises, so a read that
+            began before a clear can tell the list it holds may be out of date.
+        STALE_KEY: The cache key of the last list read, kept a little beyond ``KEY`` so
+            visitors have something to see while one worker reads Stripe again.
+        LOCK_KEY: The cache key that lets one worker at a time read Stripe again.
         UNAVAILABLE_TIMEOUT: Seconds a failed read is remembered, so an outage does not
             hold a worker on every request.
+        LOCK_TIMEOUT: Seconds a worker may hold ``LOCK_KEY``, and the time beyond
+            ``KEY`` that ``STALE_KEY`` is kept.
         BILLING_DAYS: How long one interval of each unit bills for, to order prices.
     """
 
     KEY = "mvp_payments_stripe:catalogue"
+    GENERATION_KEY = "mvp_payments_stripe:catalogue:generation"
+    STALE_KEY = "mvp_payments_stripe:catalogue:stale"
+    LOCK_KEY = "mvp_payments_stripe:catalogue:refreshing"
     UNAVAILABLE_TIMEOUT = 60
+    LOCK_TIMEOUT = 30
     BILLING_DAYS = {"day": 1, "week": 7, "month": 30, "year": 365}
 
     @classmethod
@@ -50,6 +61,14 @@ class Catalogue:
         cached: list[dict[str, Any]] | None = cache.get(cls.KEY, NOT_CACHED)
         if cached is not NOT_CACHED:
             return cached
+        holds_lock = cache.add(cls.LOCK_KEY, 1, cls.LOCK_TIMEOUT)
+        if not holds_lock:
+            # Another worker is already reading Stripe: show what it last
+            # read.
+            stale: list[dict[str, Any]] | None = cache.get(cls.STALE_KEY)
+            if stale is not None:
+                return stale
+        generation = cache.get(cls.GENERATION_KEY)
         try:
             prices = cls.fetch()
         except ImproperlyConfigured:
@@ -61,8 +80,27 @@ class Catalogue:
             )
             cache.set(cls.KEY, None, cls.UNAVAILABLE_TIMEOUT)
             return None
-        cache.set(cls.KEY, prices, cls.timeout())
+        finally:
+            if holds_lock:
+                cache.delete(cls.LOCK_KEY)
+        timeout = cls.timeout()
+        if cache.get(cls.GENERATION_KEY) == generation:
+            cache.set(cls.KEY, prices, timeout)
+            cache.set(cls.STALE_KEY, prices, timeout + cls.LOCK_TIMEOUT)
+        # Otherwise a webhook cleared the catalogue while Stripe was being
+        # read, so this list may be from before the change and the next read
+        # asks Stripe again.
         return prices
+
+    @classmethod
+    def cached(cls) -> list[dict[str, Any]]:
+        """List the prices the cache holds now, without ever asking Stripe.
+
+        Returns:
+            The prices on offer when the cache holds them, otherwise none.
+        """
+        cached: list[dict[str, Any]] | None = cache.get(cls.KEY)
+        return cached or []
 
     @classmethod
     def price(cls, price_id: str) -> dict[str, Any] | None:
@@ -78,8 +116,20 @@ class Catalogue:
 
     @classmethod
     def clear(cls) -> None:
-        """Forget the cached list, and any remembered failure, so the next read asks Stripe."""
-        cache.delete(cls.KEY)
+        """Forget the cached list and any remembered failure.
+
+        The next read asks Stripe.
+
+        A read of Stripe already under way when this runs finishes with a list that may
+        be from before the change, so the count it started under is raised and that list
+        is not kept.
+        """
+        cache.add(cls.GENERATION_KEY, 0, None)
+        try:
+            cache.incr(cls.GENERATION_KEY)
+        except ValueError:
+            cache.set(cls.GENERATION_KEY, 1, None)
+        cache.delete_many([cls.KEY, cls.STALE_KEY])
 
     @classmethod
     def timeout(cls) -> int:
@@ -88,9 +138,7 @@ class Catalogue:
         Returns:
             ``MVP_PAYMENTS["STRIPE_CATALOGUE_TIMEOUT"]``, an hour when it is not set.
         """
-        timeout: int = getattr(settings, "MVP_PAYMENTS", {}).get(
-            "STRIPE_CATALOGUE_TIMEOUT", 3600
-        )
+        timeout: int = conf.get("STRIPE_CATALOGUE_TIMEOUT")
         return timeout
 
     @classmethod
@@ -103,7 +151,7 @@ class Catalogue:
         Raises:
             ImproperlyConfigured: If the secret key is not set.
             stripe.StripeError: If Stripe could not be asked, or refused.
-        """
+        """  # noqa: DOC502
         listed = client().v1.prices.list(
             params={
                 "active": True,

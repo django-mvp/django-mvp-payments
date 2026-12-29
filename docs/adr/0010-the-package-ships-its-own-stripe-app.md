@@ -53,7 +53,8 @@ support for a fuller Stripe integration such as dj-stripe. The app's Django labe
   (Article XVI).
 - **Scope has to be held.** Taxes, invoice lists, metered billing, one-off payments and billing
   for teams are each a reason to grow the app, and none of them is needed to show a person where
-  they stand.
+  they stand. [ADR 0016](0016-an-organisations-places-are-its-subscriptions-quantity.md) later
+  accepts one form of billing for teams, an organisation's places as a subscription's quantity.
 - **The first namespace is replaced.** The pages, components and specifications carry over to the
   new app. The code that read the first backend's records, and the demo's workaround views, are
   removed.
