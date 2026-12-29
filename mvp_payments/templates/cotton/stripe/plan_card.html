@@ -9,6 +9,8 @@
   <c-card.header title="{{ price.product.name }}">
     {% if price.id in plans.held %}
       <c-badge variant="primary" soft size="sm" text="{% translate 'Current' %}" title="{% translate 'You are subscribed to this plan' %}" />
+    {% elif price.id == plans.ready %}
+      <c-badge variant="primary" soft size="sm" text="{% translate 'Your choice' %}" />
     {% endif %}
   </c-card.header>
   <c-card.body>

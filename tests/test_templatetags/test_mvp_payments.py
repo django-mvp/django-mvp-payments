@@ -1,6 +1,8 @@
 """The template tag that renders each available contribution's card."""
 
 import re
+from html import unescape
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.contrib.auth.models import AnonymousUser
@@ -135,7 +137,9 @@ class TestStripePlansPlacement:
     ):
         html = cotton_render_string(PLACED, {"request": request_on("/pricing/")})
 
-        assert "next=%2Fpricing%2F%3Fplan%3Dprice_pro_year%23price_pro_year" in html
+        hrefs = re.findall(r'href="([^"]*\?next=[^"]*)"', html)
+        nexts = [parse_qs(urlsplit(unescape(href)).query)["next"] for href in hrefs]
+        assert ["/pricing/?plan=price_pro_year#price_pro_year"] in nexts
 
     def test_a_signed_in_person_starts_checkout_from_there_as_from_the_plans_page(
         self, cotton_render_string, on_offer, user
@@ -165,7 +169,7 @@ class TestStripePlansPlacement:
 
         assert replaced.count("<article>") == 2
         assert "50.00 USD" in replaced
-        assert "next=%2Fpricing%2F" in replaced
+        assert "next=/pricing/" in replaced
         assert "Priority support" not in replaced
         assert "Priority support" in elsewhere
 

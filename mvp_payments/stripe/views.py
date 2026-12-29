@@ -8,7 +8,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.models import AbstractUser
 from django.core.cache import cache
-from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import redirect
 from django.urls import NoReverseMatch, reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -20,6 +20,7 @@ from django.views.decorators.http import require_POST
 from stripe.params.billing_portal import SessionCreateParamsFlowData
 
 from mvp_payments.contributions import APP_NAMESPACE
+from mvp_payments.namespaces.stripe_plans import PlanChoices
 
 from . import conf
 from .catalogue import Catalogue
@@ -294,6 +295,37 @@ class CheckoutView(LoginRequiredMixin, View):
     """
 
     rate_limit = RateLimit("checkout", limit=10, seconds=60)
+
+    def handle_no_permission(self) -> HttpResponseRedirect:
+        """Send someone who is not signed in somewhere that works after they sign in.
+
+        The checkout address answers only a POST, so signing in cannot bring anyone back to
+        it. A person whose session ended before they pressed "Choose" is sent to sign in
+        and then back to the plans page with the plan they chose selected. Anyone else
+        reaching the address, by a bookmark or a reload, is sent to the plans page.
+
+        Returns:
+            A redirect to sign in, or to the plans page.
+        """
+        request = self.request
+        if request.method != "POST":
+            return redirect(self.get_return_to(request))
+        return redirect(
+            PlanChoices.sign_in_url(
+                self.get_return_to(request), request.POST.get("price", "")
+            )
+        )
+
+    def get(self, request: HttpRequest) -> HttpResponse:
+        """Send a signed-in person who opens the checkout address to the plans page.
+
+        Args:
+            request: The signed-in person's GET.
+
+        Returns:
+            A redirect to the plans page.
+        """
+        return redirect(self.get_return_to(request))
 
     def post(self, request: HttpRequest) -> HttpResponse:
         """Send the reader to Stripe's checkout for the price, or back with a message.

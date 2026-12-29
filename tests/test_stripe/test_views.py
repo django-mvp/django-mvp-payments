@@ -1,6 +1,7 @@
 """The webhook, and the handoffs to Stripe's billing portal."""
 
 import logging
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.contrib.messages import get_messages
@@ -1037,6 +1038,29 @@ class TestCheckout:
         assert response.url.startswith(reverse("account_login"))
         assert stripe_fake.requests == []
 
+    def test_signing_in_after_a_lapsed_session_comes_back_to_the_plan_that_was_chosen(
+        self, client, db
+    ):
+        response = self.post(client)
+
+        query = parse_qs(urlsplit(response.url).query)
+        assert query["next"] == ["/plans/?plan=price_pro#price_pro"]
+
+    def test_an_address_on_another_site_is_not_returned_to_after_signing_in(
+        self, client, db
+    ):
+        response = self.post(client, return_to="https://elsewhere.example/plans/")
+
+        query = parse_qs(urlsplit(response.url).query)
+        assert query["next"] == ["/plans/?plan=price_pro#price_pro"]
+
+    def test_someone_not_signed_in_who_opens_the_checkout_address_goes_to_the_plans_page(
+        self, client, db
+    ):
+        response = client.get(self.url)
+
+        assert (response.status_code, response.url) == (302, "/plans/")
+
     def test_after_ten_checkouts_in_a_minute_the_person_is_sent_back_with_a_warning(
         self, checkout_created, client, user
     ):
@@ -1066,10 +1090,14 @@ class TestCheckout:
 
         assert response.url == "https://checkout.stripe.com/c/pay/cs_1"
 
-    def test_a_get_is_refused(self, checkout_created, client, user):
+    def test_a_get_goes_to_the_plans_page_and_never_asks_stripe(
+        self, checkout_created, client, user
+    ):
         client.force_login(user)
 
-        assert client.get(self.url).status_code == 405
+        response = client.get(self.url)
+
+        assert (response.status_code, response.url) == (302, "/plans/")
         assert checkout_created.requests == []
 
     def test_a_post_without_the_csrf_token_is_refused(self, checkout_created, user):

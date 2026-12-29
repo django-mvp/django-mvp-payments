@@ -1,5 +1,7 @@
 """What the plans components read, for the person making the request."""
 
+from urllib.parse import parse_qs, urlsplit
+
 import pytest
 from django.contrib.auth.models import AnonymousUser
 from django.test import RequestFactory
@@ -177,3 +179,33 @@ class TestIntervalLabel:
         price = price_payload("price_x", product("prod_x", "X"), interval="quarter")
 
         assert PlanChoices.interval_label(price) == "quarter"
+
+
+class TestSignInUrl:
+    def test_the_plan_and_its_card_are_carried_through_sign_in(self):
+        url = PlanChoices.sign_in_url("/plans/", "price_a")
+
+        assert parse_qs(urlsplit(url).query)["next"] == ["/plans/?plan=price_a#price_a"]
+
+    def test_a_login_url_with_a_query_keeps_it_and_still_carries_next(self, settings):
+        settings.LOGIN_URL = "/accounts/login/?from=plans"
+
+        query = parse_qs(urlsplit(PlanChoices.sign_in_url("/plans/", "price_a")).query)
+
+        assert query["from"] == ["plans"]
+        assert query["next"] == ["/plans/?plan=price_a#price_a"]
+
+    def test_a_price_id_is_encoded_not_pasted_in(self):
+        url = PlanChoices.sign_in_url("/plans/", "price a&b=c")
+
+        (next_url,) = parse_qs(urlsplit(url).query)["next"]
+        assert parse_qs(urlsplit(next_url).query) == {"plan": ["price a&b=c"]}
+
+    def test_a_query_the_page_already_has_is_kept_and_an_old_plan_replaced(self):
+        url = PlanChoices.sign_in_url("/plans/?ref=x&plan=old", "price_a")
+
+        (next_url,) = parse_qs(urlsplit(url).query)["next"]
+        assert parse_qs(urlsplit(next_url).query) == {
+            "ref": ["x"],
+            "plan": ["price_a"],
+        }
