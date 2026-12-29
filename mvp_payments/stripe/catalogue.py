@@ -34,8 +34,8 @@ class Catalogue:
         LOCK_KEY: The cache key that lets one worker at a time read Stripe again.
         UNAVAILABLE_TIMEOUT: Seconds a failed read is remembered, so an outage does not
             hold a worker on every request.
-        LOCK_TIMEOUT: Seconds a worker may hold ``LOCK_KEY``, and the time beyond ``KEY``
-            that ``STALE_KEY`` is kept.
+        LOCK_TIMEOUT: Seconds a worker may hold ``LOCK_KEY``, and the time beyond
+            ``KEY`` that ``STALE_KEY`` is kept.
         BILLING_DAYS: How long one interval of each unit bills for, to order prices.
     """
 
@@ -63,7 +63,8 @@ class Catalogue:
             return cached
         holds_lock = cache.add(cls.LOCK_KEY, 1, cls.LOCK_TIMEOUT)
         if not holds_lock:
-            # Another worker is already reading Stripe: show what it last read.
+            # Another worker is already reading Stripe: show what it last
+            # read.
             stale: list[dict[str, Any]] | None = cache.get(cls.STALE_KEY)
             if stale is not None:
                 return stale
@@ -86,8 +87,9 @@ class Catalogue:
         if cache.get(cls.GENERATION_KEY) == generation:
             cache.set(cls.KEY, prices, timeout)
             cache.set(cls.STALE_KEY, prices, timeout + cls.LOCK_TIMEOUT)
-        # Otherwise a webhook cleared the catalogue while Stripe was being read, so this
-        # list may be from before the change and the next read asks Stripe again.
+        # Otherwise a webhook cleared the catalogue while Stripe was being
+        # read, so this list may be from before the change and the next read
+        # asks Stripe again.
         return prices
 
     @classmethod
@@ -114,11 +116,13 @@ class Catalogue:
 
     @classmethod
     def clear(cls) -> None:
-        """Forget the cached list, and any remembered failure, so the next read asks Stripe.
+        """Forget the cached list and any remembered failure.
 
-        A read of Stripe already under way when this runs finishes with a list that may be
-        from before the change, so the count it started under is raised and that list is
-        not kept.
+        The next read asks Stripe.
+
+        A read of Stripe already under way when this runs finishes with a list that may
+        be from before the change, so the count it started under is raised and that list
+        is not kept.
         """
         cache.add(cls.GENERATION_KEY, 0, None)
         try:

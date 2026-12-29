@@ -877,11 +877,12 @@ class TestComingBackFromTheProvider:
         assert re.search(r'<div role="status" class="[^"]*\balert\b', content)
 
     ANNOUNCEMENT = re.compile(
-        r'<div id="mvp-payments-subscription-announcement"[^>]*role="status">(.*?)</div>',
+        r"<div "
+        r'id="mvp-payments-subscription-announcement"[^>]*role="status">(.*?)</div>',
         re.DOTALL,
     )
 
-    def test_the_announcement_region_sits_outside_the_polled_one_and_is_empty_while_waiting(
+    def test_the_announcement_region_is_outside_the_polled_one_and_empty_while_waiting(
         self, logged_in_client
     ):
         waiting = self._page(logged_in_client, "?returned=1").content.decode()

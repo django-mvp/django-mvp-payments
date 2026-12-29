@@ -7,12 +7,15 @@ from typing import Any
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
-#: Seconds a request to Stripe may take when ``MVP_PAYMENTS["STRIPE_TIMEOUT"]`` is not set.
-#: Every call the app makes is answered in well under a second, and a worker waiting longer
+#: Seconds a request to Stripe may take when ``MVP_PAYMENTS["STRIPE_TIMEOUT"]`` is not
+# set.
+#: Every call the app makes is answered in well under a second, and a worker waiting
+# longer
 #: is one a public page cannot use. The SDK's own default is 80.
 TIMEOUT = 10
 
-#: Seconds the plans are kept when ``MVP_PAYMENTS["STRIPE_CATALOGUE_TIMEOUT"]`` is not set.
+#: Seconds the plans are kept when ``MVP_PAYMENTS["STRIPE_CATALOGUE_TIMEOUT"]`` is not
+# set.
 CATALOGUE_TIMEOUT = 3600
 
 #: Every key the app reads, with the value it has when the project leaves it out.

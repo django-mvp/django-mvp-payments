@@ -17,7 +17,7 @@ from .models import Customer, Subscription
 
 
 def erase_customers(user: AbstractUser) -> None:
-    """Delete the person's customer at Stripe, which cancels its subscriptions, then here.
+    """Delete the person's customer at Stripe and here, cancelling its subscriptions.
 
     Args:
         user: The person whose account is being deleted.
@@ -87,5 +87,5 @@ class StripeSubscriptions(PersonalData):
         return Subscription.objects.for_user(user)
 
     def erase(self, user: AbstractUser) -> None:
-        """Delete the customer at Stripe, which cancels these subscriptions, then here."""
+        """Delete the customer at Stripe, cancelling these subscriptions, then here."""
         erase_customers(user)

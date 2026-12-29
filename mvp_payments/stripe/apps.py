@@ -47,7 +47,8 @@ class StripeConfig(AppConfig):
         if find_spec("stripe") is None:
             raise ImproperlyConfigured(
                 "mvp_payments.stripe needs Stripe's Python package. "
-                "Install it with the extra: pip install 'django-mvp-payments[stripe-lite]'."
+                "Install it with the extra: pip install "
+                "'django-mvp-payments[stripe-lite]'."
             )
         super().__init__(app_name, app_module)
 

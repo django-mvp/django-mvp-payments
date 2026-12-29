@@ -16,11 +16,11 @@ logger = logging.getLogger(__name__)
 class RateLimit:
     """A count of one person's requests in fixed windows, kept in the project's cache.
 
-    A view that creates something at Stripe for whoever posts to it checks one of these first.
-    CSRF stops another site from posting, but not the person themselves, and one account
-    posting in a loop spends the Stripe account's rate limit for everyone. The count is per
-    process with a local-memory cache and shared with any other. A cache that stores nothing
-    cannot count, so every request is refused.
+    A view that creates something at Stripe for whoever posts to it checks one of these
+    first. CSRF stops another site from posting, but not the person themselves, and one
+    account posting in a loop spends the Stripe account's rate limit for everyone. The
+    count is per process with a local-memory cache and shared with any other. A cache
+    that stores nothing cannot count, so every request is refused.
 
     Attributes:
         name: Names what is counted, so two limits never share a count.
@@ -39,7 +39,8 @@ class RateLimit:
             user: The signed-in person making the request.
 
         Returns:
-            Whether this request is within the person's limit for the current window. Never
+            Whether this request is within the person's limit for the current window.
+            Never
             when the cache stores nothing.
         """
         window = int(time.time()) // self.seconds
@@ -49,8 +50,9 @@ class RateLimit:
             return cache.incr(key) <= self.limit
         except ValueError:
             if added:
-                # The entry vanished straight after being added: the cache stores nothing,
-                # so nothing can be counted and nothing is let through.
+                # The entry vanished straight after being added: the
+                # cache stores nothing, so nothing can be counted and
+                # nothing is let through.
                 logger.error(  # noqa: TRY400
                     "The cache stores nothing, so the %s limit cannot be counted.",
                     self.name,

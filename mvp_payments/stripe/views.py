@@ -215,13 +215,13 @@ class PlanSwitchView(BillingPortalView):
 class BillingReturnView(LoginRequiredMixin, View):
     """Where Stripe sends a reader back to: refresh, then the user subscriptions page.
 
-    A change made in the portal or at checkout reaches the site through Stripe's webhook, which
-    can arrive after the reader does, and a development server is not reachable from Stripe at
-    all. So the customer is synchronised on the way back. A return from checkout, which carries
-    the checkout's ``session_id``, lands with ``?returned=1``, so if the payment has still not
-    arrived the page says it is being confirmed and polls for it. A return from the portal
-    lands on the plain page: a change there may leave nothing current, and no payment is
-    awaited.
+    A change made in the portal or at checkout reaches the site through Stripe's
+    webhook, which can arrive after the reader does, and a development server is not
+    reachable from Stripe at all. So the customer is synchronised on the way back. A
+    return from checkout, which carries the checkout's ``session_id``, lands with
+    ``?returned=1``, so if the payment has still not arrived the page says it is being
+    confirmed and polls for it. A return from the portal lands on the plain page: a
+    change there may leave nothing current, and no payment is awaited.
 
     Any page can make a browser send this GET, so Stripe is asked at most once per person in
     each ``REFRESH_PAUSE`` seconds. Without the pause, one account loading it in a loop spends the
@@ -241,8 +241,10 @@ class BillingReturnView(LoginRequiredMixin, View):
                 ``session_id``, which only marks the return as one from checkout.
 
         Returns:
-            A redirect to the user subscriptions page, marked as a return from checkout when
-            it was one. A Stripe failure does not stop it: the webhook is still coming, as it
+            A redirect to the user subscriptions page, marked as a return from checkout
+            when
+            it was one. A Stripe failure does not stop it: the webhook is still coming,
+            as it
             is when the pause leaves Stripe unasked.
         """
         if cache.add(
@@ -284,10 +286,10 @@ class CheckoutView(LoginRequiredMixin, View):
     def handle_no_permission(self) -> HttpResponseRedirect:
         """Send someone who is not signed in somewhere that works after they sign in.
 
-        The checkout address answers only a POST, so signing in cannot bring anyone back to
-        it. A person whose session ended before they pressed "Choose" is sent to sign in
-        and then back to the plans page with the plan they chose selected. Anyone else
-        reaching the address, by a bookmark or a reload, is sent to the plans page.
+        The checkout address answers only a POST, so signing in cannot bring anyone back
+        to it. A person whose session ended before they pressed "Choose" is sent to sign
+        in and then back to the plans page with the plan they chose selected. Anyone
+        else reaching the address, by a bookmark or a reload, is sent to the plans page.
 
         Returns:
             A redirect to sign in, or to the plans page.

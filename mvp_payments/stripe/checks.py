@@ -23,7 +23,7 @@ LOCAL_MEMORY_CACHE = "django.core.cache.backends.locmem.LocMemCache"
 
 
 def check_settings(app_configs: Any, **kwargs: Any) -> list[CheckMessage]:
-    """Report each ``MVP_PAYMENTS`` setting that is missing, malformed or not one the app reads.
+    """Report each ``MVP_PAYMENTS`` setting that is missing, malformed or unknown.
 
     Args:
         app_configs: The app configs being checked, ignored.
@@ -58,7 +58,8 @@ def check_settings(app_configs: Any, **kwargs: Any) -> list[CheckMessage]:
             _("MVP_PAYMENTS['%(name)s'] must be a whole number of seconds above zero.")
             % {"name": name},
             hint=_(
-                "An integer such as %(default)s. A value that is not one would keep the "
+                "An integer such as %(default)s. A value that is not one would keep "
+                "the "
                 "setting from doing what it names."
             )
             % {"default": conf.DEFAULTS[name]},
@@ -89,9 +90,9 @@ def check_cache(app_configs: Any, **kwargs: Any) -> list[CheckMessage]:
     """Warn when the default cache cannot do everything the Stripe app asks of it.
 
     The default cache carries the plans catalogue, the minute Stripe is remembered as
-    unavailable, the count behind each person's rate limit on checkout and the portal, and
-    the pause on the return from Stripe. The dummy cache keeps none of them, and a cache
-    each process keeps for itself splits them between workers.
+    unavailable, the count behind each person's rate limit on checkout and the portal,
+    and the pause on the return from Stripe. The dummy cache keeps none of them, and a
+    cache each process keeps for itself splits them between workers.
 
     Args:
         app_configs: The app configs being checked, ignored.
@@ -107,11 +108,14 @@ def check_cache(app_configs: Any, **kwargs: Any) -> list[CheckMessage]:
             checks.Warning(
                 _(
                     "CACHES['default'] is the dummy cache, so the Stripe catalogue is "
-                    "never kept, the rate limits cannot count and refuse every checkout "
-                    "and portal request, and the pause on the return from Stripe never holds."
+                    "never kept, the rate limits cannot count and refuse every "
+                    "checkout "
+                    "and portal request, and the pause on the return from Stripe "
+                    "never holds."
                 ),
                 hint=_(
-                    "Use a cache that keeps entries, shared by every worker, so the plans "
+                    "Use a cache that keeps entries, shared by every worker, so the "
+                    "plans "
                     "page does not ask Stripe on every view and the limits work."
                 ),
                 id="mvp_payments_stripe.W001",
@@ -121,13 +125,17 @@ def check_cache(app_configs: Any, **kwargs: Any) -> list[CheckMessage]:
         return [
             checks.Warning(
                 _(
-                    "CACHES['default'] is a local-memory cache, which each process keeps "
-                    "for itself. With more than one worker each counts its own rate limits, "
-                    "and a change to the plans that Stripe reports reaches only the worker "
+                    "CACHES['default'] is a local-memory cache, which each process "
+                    "keeps "
+                    "for itself. With more than one worker each counts its own rate "
+                    "limits, "
+                    "and a change to the plans that Stripe reports reaches only the "
+                    "worker "
                     "that heard of it."
                 ),
                 hint=_(
-                    "Local memory suits a single process. Use a cache that every worker "
+                    "Local memory suits a single process. Use a cache that every "
+                    "worker "
                     "shares, such as Redis, Memcached, the database or files."
                 ),
                 id="mvp_payments_stripe.W003",

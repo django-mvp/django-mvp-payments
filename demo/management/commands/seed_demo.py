@@ -3,9 +3,10 @@
 Development only. The demo project is never deployed, and these passwords are
 written here in plain sight precisely so nobody mistakes them for real ones.
 
-The Stripe app's models are reached through ``apps.get_model`` rather than imported, matching
-the rule ``mvp_payments/`` itself follows (Article XI) — the demo shows the package working the
-same way a host project would use it, not a shortcut available only here.
+The Stripe app's models are reached through ``apps.get_model`` rather than imported,
+matching the rule ``mvp_payments/`` itself follows (Article XI) — the demo shows the
+package working the same way a host project would use it, not a shortcut available only
+here.
 """
 
 from datetime import timedelta
@@ -97,8 +98,9 @@ class Command(BaseCommand):
         shows one beside a real one. Each customer is then tied to its account and read back
         through the Stripe app's own ``sync()``.
 
-        Every call goes through the Stripe app's own client, with its pinned API version, timeout
-        and retries, and never through the SDK's process-wide configuration.
+        Every call goes through the Stripe app's own client, with its pinned API
+        version, timeout and retries, and never through the SDK's process-wide
+        configuration.
 
         Args:
             user_model: The project's user model.
@@ -200,11 +202,12 @@ class Command(BaseCommand):
     def customer_id_for(self, email: str) -> str:
         """Find or create a sandbox customer for this person.
 
-        The portal a subscriber is handed to is minted by the provider for a customer it knows
-        about, so an invented identifier gets as far as the button and no further: the control
-        posts, the backend asks the provider, and the reader is told the portal could not be
-        reached. This reuses the customer already created for that address, or creates one, so
-        the handoff can be followed all the way to the provider's own page.
+        The portal a subscriber is handed to is minted by the provider for a customer it
+        knows about, so an invented identifier gets as far as the button and no further:
+        the control posts, the backend asks the provider, and the reader is told the
+        portal could not be reached. This reuses the customer already created for that
+        address, or creates one, so the handoff can be followed all the way to the
+        provider's own page.
 
         Args:
             email: The person's email address.

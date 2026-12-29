@@ -364,7 +364,8 @@ class TestSeedDemoAgainstTheSandbox:
 @pytest.mark.django_db
 class TestDemoSettings:
     def test_the_demo_passes_every_system_check_even_a_warning(self, settings):
-        # The suite keeps its cache in memory; the demo's own is the one a reader runs on.
+        # The suite keeps its cache in memory; the demo's own is the one a
+        # reader runs on.
         settings.CACHES = demo_settings.CACHES
 
         call_command("check", fail_level="WARNING")

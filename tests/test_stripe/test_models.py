@@ -480,7 +480,7 @@ class TestCustomerSync:
         assert "sub_bad" in caplog.text
         assert PERSONAL_EMAIL not in caplog.text
 
-    def test_product_names_come_from_the_cached_catalogue_and_only_the_rest_are_asked_for(
+    def test_product_names_come_from_the_cache_and_only_the_rest_are_asked_for(
         self, stripe_fake
     ):
         cache.set(

@@ -32,8 +32,8 @@ class PaymentPageView(LoginRequiredMixin, MVPTemplateView):
     Attributes:
         page: The page this view renders, set through ``as_view(page=...)``.
         contribution: The contribution the page belongs to, set through
-            ``as_view(contribution=...)``. It is how a page addresses a sibling without a
-            second copy of the URL-name format.
+            ``as_view(contribution=...)``. It is how a page addresses a sibling without
+            a second copy of the URL-name format.
     """
 
     page: Page | None = None
@@ -84,8 +84,8 @@ class SubscriptionPageView(PaymentPageView):
 
     Adds to the context:
 
-    - ``subscriptions``: every one of this person's current subscriptions, read at render time
-      (Article XI).
+    - ``subscriptions``: every one of this person's current subscriptions, read at
+      render time (Article XI).
     - ``billing_portal_endpoint``: where the Stripe app's billing-portal view is mounted
       (ADR 0005). ``None`` for anyone with nothing current, because there is nothing to manage
       until a subscription exists (ADR 0007).
@@ -93,10 +93,10 @@ class SubscriptionPageView(PaymentPageView):
       ``mvp_payments.plans_urls``.
     - ``plan_switch_endpoint``: where the Stripe app's plan-switch view is mounted, which opens
       the provider's plan-change screen (ADR 0008). ``None`` for anyone with nothing current.
-    - ``provider_return``: set when the reader comes back from a checkout (``?returned=N``) and
-      nothing current shows yet, because the webhook can arrive after the reader is back. A dict
-      of ``attempt`` and ``poll_url``, which is ``None`` once ``RETURN_POLL_LIMIT`` polls are
-      spent. ``None`` otherwise.
+    - ``provider_return``: set when the reader comes back from a checkout
+      (``?returned=N``) and nothing current shows yet, because the webhook can arrive
+      after the reader is back. A dict of ``attempt`` and ``poll_url``, which is
+      ``None`` once ``RETURN_POLL_LIMIT`` polls are spent. ``None`` otherwise.
     """
 
     #: How many times the subscription region polls for a payment to arrive after the reader

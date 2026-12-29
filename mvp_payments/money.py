@@ -1,8 +1,11 @@
-"""Render a minor-unit amount in its own currency, and how often it bills (Articles XIV and XV).
+"""Render a minor-unit amount in its own currency, and how often it bills.
 
-A provider reports an amount as an integer in a currency's minor unit, and not every currency
-has two decimal places. The exponent is held here as a table rather than pulled from ``babel``
-(ADR 0004). A price's billing frequency is worded here too, beside the amount it goes with.
+Articles XIV and XV.
+
+A provider reports an amount as an integer in a currency's minor unit, and not every
+currency has two decimal places. The exponent is held here as a table rather than pulled
+from ``babel`` (ADR 0004). A price's billing frequency is worded here too, beside the
+amount it goes with.
 """
 
 from __future__ import annotations
@@ -48,7 +51,8 @@ def frequency_words(interval: str, interval_count: int) -> str:
 
     Returns:
         Words such as "every month" or "every 3 months" under the current language, the
-        unit and the count, such as ``quarter_2``, for an interval not recognised, and an
+        unit and the count, such as ``quarter_2``, for an interval not recognised, and
+        an
         empty string for no interval.
     """
     if not interval:
@@ -79,9 +83,9 @@ class Money:
     def __post_init__(self) -> None:
         """Hold the currency as the upper-case ISO code the exponent tables use.
 
-        Stripe reports a lower-case code, which would otherwise fall through to two decimal
-        places and render a zero-decimal amount a hundred times too small. No code at all,
-        ``None`` included, is held as empty.
+        Stripe reports a lower-case code, which would otherwise fall through to two
+        decimal places and render a zero-decimal amount a hundred times too small. No
+        code at all, ``None`` included, is held as empty.
         """
         object.__setattr__(self, "currency", (self.currency or "").upper())
 

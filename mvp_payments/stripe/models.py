@@ -366,19 +366,20 @@ class Customer(models.Model):
     def sync(self) -> None:
         """Bring this customer's subscriptions into step with what Stripe holds now.
 
-        The only place subscription rows are written (Article XI). Stripe is asked first, with
-        no lock and no transaction held: the customer, the subscriptions, and the name of
-        each product the catalogue does not already hold. Then the customer's row is locked,
-        the subscriptions are listed once more and written, so two webhooks for one customer
-        cannot write an older state over a newer one and the lock is never held across a slow
-        call. When Stripe no longer has the customer, the row and its subscriptions are
-        deleted. Rows Stripe did not return are deleted.
+        The only place subscription rows are written (Article XI). Stripe is asked
+        first, with no lock and no transaction held: the customer, the subscriptions,
+        and the name of each product the catalogue does not already hold. Then the
+        customer's row is locked, the subscriptions are listed once more and written, so
+        two webhooks for one customer cannot write an older state over a newer one and
+        the lock is never held across a slow call. When Stripe no longer has the
+        customer, the row and its subscriptions are deleted. Rows Stripe did not return
+        are deleted.
 
-        Each subscription's price and billing period are read from its first item. Stripe's
-        checkout creates subscriptions with exactly one item, and a project that builds
-        subscriptions with several has outgrown this app (ADR 0010). A subscription that
-        lacks a field the app reads is logged and left as it was, and the others are still
-        written.
+        Each subscription's price and billing period are read from its first item.
+        Stripe's checkout creates subscriptions with exactly one item, and a project
+        that builds subscriptions with several has outgrown this app (ADR 0010). A
+        subscription that lacks a field the app reads is logged and left as it was, and
+        the others are still written.
 
         A product's name is read when its subscription is synced, so a rename at Stripe
         reaches an existing subscription the next time its customer is synced.
@@ -434,11 +435,11 @@ class Customer(models.Model):
 
     @sensitive_variables()
     def product_names(self, stripe_client: stripe.StripeClient) -> dict[str, str]:
-        """Name every product this customer's subscriptions are for, outside any transaction.
+        """Name every product this customer's subscriptions are for, unlocked.
 
-        The names come from the catalogue when the cache holds it, which has every active
-        product. Only a product it lacks, such as an archived one a cancelled subscription
-        was bought on, is asked of Stripe.
+        The names come from the catalogue when the cache holds it, which has every
+        active product. Only a product it lacks, such as an archived one a cancelled
+        subscription was bought on, is asked of Stripe.
 
         Args:
             stripe_client: The client to ask Stripe with.
@@ -579,7 +580,8 @@ class Subscription(models.Model):
         cancel_at_period_end: Whether the subscription ends when the period does.
         ended_at: When the subscription ended, if it has.
         updated: When the row was last written.
-        objects: The queryset methods that find a user's subscriptions and those that count.
+        objects: The queryset methods that find a user's subscriptions and those that
+            count.
     """
 
     class Status(models.TextChoices):

@@ -5,7 +5,7 @@ from mvp.models import PreferencesMixin
 
 
 class User(PreferencesMixin, AbstractUser):
-    """The demo's user: Django's own, plus the preferences django-mvp keeps on each person."""
+    """The demo's user: Django's own, plus its preferences."""
 
     class Meta:
         verbose_name = "user"

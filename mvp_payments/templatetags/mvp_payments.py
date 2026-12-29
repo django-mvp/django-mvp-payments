@@ -73,8 +73,8 @@ def stripe_plans(context: template.Context) -> dict[str, Any]:
         What ``PlanChoices.for_request`` returns for this request.
 
     Raises:
-        ImproperlyConfigured: If the context holds no request, because the request context
-            processor is not installed.
+        ImproperlyConfigured: If the context holds no request, because the request
+            context processor is not installed.
     """
     request = context.get("request")
     if request is None:

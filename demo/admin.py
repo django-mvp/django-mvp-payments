@@ -1,4 +1,4 @@
-"""The demo's admin, where the Stripe app's records and the demo's users can be looked at."""
+"""The demo's admin: the Stripe app's records and the demo's users."""
 
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin

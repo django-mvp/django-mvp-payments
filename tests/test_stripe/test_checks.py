@@ -3,7 +3,8 @@
 import pytest
 from django.core.checks import run_checks
 
-# Django checks every model's fields, and a JSON field asks the database whether it can store one.
+# Django checks every model's fields, and a JSON field asks the database whether it
+# can store one.
 pytestmark = pytest.mark.django_db
 
 SECRET = "sk_test_a_secret_value_that_must_not_be_printed"

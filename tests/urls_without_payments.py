@@ -1,7 +1,7 @@
 """The demo's routes with this package's include removed.
 
-A project that installed the backend and this package but never added the line that mounts
-this package's pages (FS-001).
+A project that installed the backend and this package but never added the line that
+mounts this package's pages (FS-001).
 """
 
 from django.urls import URLResolver

@@ -14,9 +14,9 @@ from django.utils.translation import gettext as _
 def check_app_order(app_configs: Any, **kwargs: Any) -> list[CheckMessage]:
     """Warn when django-mvp is installed before this package.
 
-    The overview card reaches the Account Center through a template that has the same name
-    as django-mvp's own, and Django finds the first of them in ``INSTALLED_APPS`` order. With
-    ``mvp`` first, the card is never drawn and nothing says why.
+    The overview card reaches the Account Center through a template that has the same
+    name as django-mvp's own, and Django finds the first of them in ``INSTALLED_APPS``
+    order. With ``mvp`` first, the card is never drawn and nothing says why.
 
     Args:
         app_configs: The app configs being checked, ignored.
@@ -30,7 +30,8 @@ def check_app_order(app_configs: Any, **kwargs: Any) -> list[CheckMessage]:
         return [
             checks.Warning(
                 _(
-                    "'mvp' comes before 'mvp_payments' in INSTALLED_APPS, so the payments "
+                    "'mvp' comes before 'mvp_payments' in INSTALLED_APPS, so the "
+                    "payments "
                     "card is missing from the Account Center overview."
                 ),
                 hint=_("Move 'mvp_payments' above 'mvp' in INSTALLED_APPS."),
@@ -53,8 +54,8 @@ def check_urls_are_mounted(app_configs: Any, **kwargs: Any) -> list[CheckMessage
     """
     if not apps.is_installed("mvp_payments.stripe"):
         return []
-    # Imported here: the application config registers this module while the package's own
-    # modules are still importing one another.
+    # Imported here: the application config registers this module while the
+    # package's own modules are still importing one another.
     from .contributions import APP_NAMESPACE
 
     try:
@@ -68,7 +69,8 @@ def check_urls_are_mounted(app_configs: Any, **kwargs: Any) -> list[CheckMessage
                 )
                 % {"name": APP_NAMESPACE},
                 hint=_(
-                    "Include 'mvp_payments.urls' in the project's URL configuration, as "
+                    "Include 'mvp_payments.urls' in the project's URL configuration, "
+                    "as "
                     "well as 'mvp_payments.plans_urls'."
                 ),
                 id="mvp_payments.E001",

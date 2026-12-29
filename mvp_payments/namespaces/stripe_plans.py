@@ -39,18 +39,19 @@ class PlanChoices:
 
     @staticmethod
     def sign_in_url(return_to: str, price_id: str) -> str:
-        """Build the address that signs someone in and brings them back to the plan they picked.
+        """Build the address that signs someone in and returns them to their plan.
 
-        The sign-in address is the project's ``LOGIN_URL``, which may carry a query of its
-        own, with ``next`` merged into it.
+        The sign-in address is the project's ``LOGIN_URL``, which may carry a query of
+        its own, with ``next`` merged into it.
 
         Args:
-            return_to: The plans page the person chose on, as a path or an address on this
-                site. A query it already has is kept.
+            return_to: The plans page the person chose on, as a path or an address on
+                this site. A query it already has is kept.
             price_id: The price they picked, which the page selects when they return.
 
         Returns:
-            The sign-in address, whose ``next`` is ``return_to`` with ``plan`` set to the
+            The sign-in address, whose ``next`` is ``return_to`` with ``plan`` set to
+            the
             price and the price's card as the anchor.
         """
         parts = urlsplit(return_to)
@@ -123,11 +124,11 @@ class PlanChoices:
         Returns:
             ``prices`` (``None`` when the catalogue cannot be read, including when the
             Stripe app is not installed; each price carries ``sign_in_url``, where someone
-            not signed in is sent to choose it), ``intervals`` and
-            ``first_interval`` for the frequency switch, ``held`` (the price ids the
-            signed-in person currently subscribes to), ``ready`` (the price picked before
-            signing in), ``signed_in`` and the addresses ``login_url``, ``checkout_url``
-            and ``subscriptions_url``, with ``return_to``, the page the plans are on.
+            not signed in is sent to choose it), ``intervals`` and ``first_interval`` for
+            the frequency switch, ``held`` (the price ids the signed-in person currently
+            subscribes to), ``ready`` (the price picked before signing in), ``signed_in``
+            and the addresses ``login_url``, ``checkout_url`` and ``subscriptions_url``,
+            with ``return_to``, the page the plans are on.
         """
         stripe_app: Any = (
             apps.get_app_config("mvp_payments_stripe")

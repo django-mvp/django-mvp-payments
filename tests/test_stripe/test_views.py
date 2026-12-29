@@ -982,7 +982,7 @@ class TestCheckout:
         query = parse_qs(urlsplit(response.url).query)
         assert query["next"] == ["/plans/?plan=price_pro#price_pro"]
 
-    def test_someone_not_signed_in_who_opens_the_checkout_address_goes_to_the_plans_page(
+    def test_opening_the_checkout_address_signed_out_goes_to_the_plans_page(
         self, client, db
     ):
         response = client.get(self.url)
