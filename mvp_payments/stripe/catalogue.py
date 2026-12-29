@@ -91,6 +91,16 @@ class Catalogue:
         return prices
 
     @classmethod
+    def cached(cls) -> list[dict[str, Any]]:
+        """List the prices the cache holds now, without ever asking Stripe.
+
+        Returns:
+            The prices on offer when the cache holds them, otherwise none.
+        """
+        cached: list[dict[str, Any]] | None = cache.get(cls.KEY)
+        return cached or []
+
+    @classmethod
     def price(cls, price_id: str) -> dict[str, Any] | None:
         """Find one price on offer.
 

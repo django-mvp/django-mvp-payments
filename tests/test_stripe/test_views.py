@@ -5,6 +5,7 @@ import logging
 import pytest
 from django.contrib.messages import get_messages
 from django.core.cache import cache
+from django.db import connection
 from django.urls import reverse
 from django.views.debug import ExceptionReporter
 
@@ -324,7 +325,7 @@ class TestWebhookEvents:
         assert (response.status_code, response.content) == (500, b"")
         assert Subscription.objects.get().status == "active"
 
-    def test_a_checkout_that_fails_part_way_leaves_no_customer_behind(
+    def test_a_checkout_whose_sync_fails_keeps_the_customer_so_the_retry_only_syncs(
         self, deliver, stripe_fake
     ):
         user = UserFactory()
@@ -347,7 +348,60 @@ class TestWebhookEvents:
         )
 
         assert response.status_code == 500
-        assert Customer.objects.count() == 0
+        assert Customer.objects.get().user == user
+
+
+@pytest.mark.django_db
+class TestWebhookWithAnUnexpectedSubscription:
+    def test_a_subscription_missing_a_field_is_answered_200_so_stripe_stops_retrying(
+        self, deliver, stripe_fake
+    ):
+        StripeCustomerFactory(stripe_id="cus_1")
+        malformed = {**subscription_payload("sub_1", "cus_1")}
+        del malformed["items"]
+        stripe_now_holds(stripe_fake, "cus_1", malformed)
+
+        response = deliver(subscription_event("updated"))
+
+        assert response.status_code == 200
+
+
+@pytest.mark.django_db(transaction=True)
+class TestWebhookHoldsNoTransactionWhileStripeIsAsked:
+    def test_tying_a_checkout_to_a_user_is_done_outside_any_transaction(
+        self, deliver, stripe_fake, monkeypatch
+    ):
+        user = UserFactory()
+        stripe_fake.respond(
+            "GET",
+            "/v1/checkout/sessions/cs_1",
+            checkout_session_payload(
+                "cs_1",
+                client_reference_id=Customer.client_reference(user),
+                customer="cus_new",
+            ),
+        )
+        stripe_now_holds(
+            stripe_fake, "cus_new", subscription_payload("sub_new", "cus_new")
+        )
+        seen = []
+        answer = stripe_fake.request
+
+        def spy(method, url, *args, **kwargs):
+            seen.append(connection.in_atomic_block)
+            return answer(method, url, *args, **kwargs)
+
+        monkeypatch.setattr(stripe_fake, "request", spy)
+
+        deliver(
+            event_payload(
+                "checkout.session.completed",
+                checkout_session_payload("cs_1", client_reference_id="x", customer="x"),
+            )
+        )
+
+        assert seen[:-1] == [False] * (len(seen) - 1)
+        assert seen[-1] is True
 
 
 @pytest.mark.django_db
@@ -462,15 +516,17 @@ class TestWebhookKeepsSecretsOut:
         self.assert_no_secret_anywhere(response, caplog, secrets)
 
     def test_an_unexpected_failure_after_verifying_keeps_the_signing_secret_out_of_its_report(
-        self, deliver, rf, stripe_fake
+        self, deliver, rf, stripe_fake, monkeypatch
     ):
         """The report an admin email or an error tracker builds lists each frame's locals."""
         StripeCustomerFactory(stripe_id="cus_1")
-        malformed = {**subscription_payload("sub_1", "cus_1")}
-        del malformed["items"]
-        stripe_now_holds(stripe_fake, "cus_1", malformed)
 
-        with pytest.raises(KeyError) as raised:
+        def fail(self):
+            raise RuntimeError
+
+        monkeypatch.setattr(Customer, "sync", fail)
+
+        with pytest.raises(RuntimeError) as raised:
             deliver(subscription_event("updated"))
 
         report = ExceptionReporter(

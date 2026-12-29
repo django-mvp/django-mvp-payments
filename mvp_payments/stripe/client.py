@@ -47,3 +47,18 @@ def client() -> stripe.StripeClient:
         http_client=http_client
         or stripe.RequestsClient(timeout=conf.get("STRIPE_TIMEOUT")),
     )
+
+
+def is_missing(error: stripe.StripeError) -> bool:
+    """Say whether Stripe answered that the thing asked about does not exist.
+
+    Args:
+        error: What a Stripe call raised.
+
+    Returns:
+        Whether it is a refusal with the code ``resource_missing``.
+    """
+    return (
+        isinstance(error, stripe.InvalidRequestError)
+        and error.code == "resource_missing"
+    )

@@ -8,7 +8,6 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.models import AbstractUser
 from django.core.cache import cache
-from django.db import transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect
 from django.urls import NoReverseMatch, reverse
@@ -67,10 +66,9 @@ def webhook(request: HttpRequest) -> HttpResponse:
         Catalogue.clear()
 
     try:
-        with transaction.atomic():
-            customer = customer_for(event)
-            if customer is not None:
-                customer.sync()
+        customer = customer_for(event)
+        if customer is not None:
+            customer.sync()
     except stripe.StripeError as error:
         # Not logger.exception: Stripe's message can echo part of the secret key.
         logger.error(  # noqa: TRY400
