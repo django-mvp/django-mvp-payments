@@ -1,0 +1,25 @@
+{% extends "mvp/email/base.html" %}
+{% load i18n mvp_email %}
+{% block subject %}{{ subject }}{% endblock %}
+{% block preheader %}{% if next_attempt %}{% blocktranslate with date=next_attempt|date:"DATE_FORMAT" %}We'll try again on {{ date }}. Update your payment details before then.{% endblocktranslate %}{% else %}{% translate "We won't try again. Pay the invoice to keep your subscription." %}{% endif %}{% endblock %}
+{% block body %}
+  {% email_url subscriptions_path as subscriptions_url %}
+  <h1>{% translate "Your payment didn't go through" %}</h1>
+  <c-mvp.email.text>{% if name %}{% blocktranslate %}Hi {{ name }}, we couldn't take your payment of {{ amount }} for {{ plan }}.{% endblocktranslate %}{% else %}{% blocktranslate %}We couldn't take your payment of {{ amount }} for {{ plan }}.{% endblocktranslate %}{% endif %}</c-mvp.email.text>
+  {% if next_attempt %}
+    <c-mvp.email.text>{% blocktranslate with date=next_attempt|date:"DATE_FORMAT" %}We'll try again on {{ date }}. If your card has expired or changed, update your payment details before then so the payment goes through.{% endblocktranslate %}</c-mvp.email.text>
+  {% else %}
+    <c-mvp.email.text>{% blocktranslate %}We've tried several times and won't try again. Pay the invoice to keep your {{ plan }} subscription.{% endblocktranslate %}</c-mvp.email.text>
+  {% endif %}
+  <c-stripe.email.summary>
+    {% if number %}<c-stripe.email.summary-row label="{% translate 'Invoice number' %}" :value="number" />{% endif %}
+    <c-stripe.email.summary-row label="{% translate 'Amount due' %}" value="{{ amount }}" total />
+  </c-stripe.email.summary>
+  {% if next_attempt %}
+    <c-mvp.email.button :href="subscriptions_url" text="{% translate 'Update payment details' %}" />
+    <c-mvp.email.note><p>{% blocktranslate %}Or <a href="{{ invoice_url }}">pay the invoice now</a> with another card.{% endblocktranslate %}</p></c-mvp.email.note>
+  {% else %}
+    <c-mvp.email.button :href="invoice_url" text="{% translate 'Pay the invoice' %}" />
+    <c-mvp.email.note><p>{% blocktranslate %}To change the card we charge from now on, <a href="{{ subscriptions_url }}">update your payment details</a>.{% endblocktranslate %}</p></c-mvp.email.note>
+  {% endif %}
+{% endblock %}

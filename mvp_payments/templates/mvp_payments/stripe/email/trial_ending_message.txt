@@ -1,0 +1,16 @@
+{% load i18n mvp_email %}{% autoescape off %}{% email_url subscriptions_path as subscriptions_url %}{% with date=trial_end|date:"DATE_FORMAT" kept=next_plan|default:plan %}{% if name %}{% blocktranslate %}Hi {{ name }}, your {{ plan }} trial ends on {{ date }}.{% endblocktranslate %}{% else %}{% blocktranslate %}Your {{ plan }} trial ends on {{ date }}.{% endblocktranslate %}{% endif %}{% if cancelling %} {% translate "Your subscription is set to end with it, so you won't be charged." %}{% elif next_plan %} {% blocktranslate %}Your subscription then moves to {{ next_plan }}.{% endblocktranslate %}{% endif %}
+
+{% if cancelling %}{% blocktranslate %}Changed your mind? You can keep {{ plan }} from your subscriptions before the trial ends.{% endblocktranslate %}
+
+{% translate "Keep my subscription" %}: {{ subscriptions_url }}{% elif has_payment_method %}{% blocktranslate %}Your first payment of {{ first_payment }} is taken that day from the payment method on your account, and you'll be billed {{ frequency }} after that.{% endblocktranslate %}
+
+{% translate "Manage my subscription" %}: {{ subscriptions_url }}
+
+{% blocktranslate %}Don't want to continue? Cancel before {{ date }} and you won't be charged.{% endblocktranslate %}{% else %}{% blocktranslate %}There's no payment method on your account yet. Add one before {{ date }} to keep {{ kept }}: your first payment is {{ first_payment }}, and you'll be billed {{ frequency }} after that.{% endblocktranslate %}
+
+{% if without_payment_method == "cancel" %}{% translate "Without one, your subscription is cancelled when the trial ends." %}{% elif without_payment_method == "pause" %}{% translate "Without one, your subscription is paused when the trial ends, until you add one." %}{% else %}{% translate "Without one, we'll send you the first invoice to pay." %}{% endif %}
+
+{% translate "Add a payment method" %}: {{ subscriptions_url }}
+
+{% blocktranslate %}Don't want to continue? Cancel before {{ date }} and you won't be charged.{% endblocktranslate %}{% endif %}{% endwith %}
+{% endautoescape %}
