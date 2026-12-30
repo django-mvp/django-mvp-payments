@@ -24,6 +24,11 @@ DEFAULTS: dict[str, Any] = {
     "STRIPE_WEBHOOK_SECRET": "",
     "STRIPE_TIMEOUT": TIMEOUT,
     "STRIPE_CATALOGUE_TIMEOUT": CATALOGUE_TIMEOUT,
+    # The site's own billing emails, each sent from one Stripe event. All off, so a
+    # project still using Stripe's customer emails never sends two of anything.
+    "STRIPE_EMAIL_RECEIPT": False,
+    "STRIPE_EMAIL_PAYMENT_FAILED": False,
+    "STRIPE_EMAIL_TRIAL_ENDING": False,
 }
 
 #: The keys whose value is a number of seconds.
