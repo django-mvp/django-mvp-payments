@@ -22,5 +22,10 @@ AppMenu.extend(
             view_name="payments_plans:stripe-plans",
             extra_context={"label": "Plans", "icon": "plan"},
         ),
+        MenuItem(
+            name="site-emails",
+            view_name="site-emails",
+            extra_context={"label": "Billing emails", "icon": "info"},
+        ),
     ]
 )

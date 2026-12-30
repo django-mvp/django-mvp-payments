@@ -1,0 +1,36 @@
+{% extends "page_view.html" %}
+{% block page.content %}
+  <c-mvp.section title="How to look at them" icon="info">
+    <c-mvp.text>
+      Every email below has been sent to Mailpit. Open one to read it as a person would receive it: its
+      HTML, its plain text, and the phone and tablet widths in the bar above it. The links in each email
+      open this demo: sign in as regular.user (with a name) or regular.user2 (without one) to follow them.
+    </c-mvp.text>
+    <c-button href="{{ inbox_url }}" text="Open the inbox" variant="primary" target="_blank" rel="noopener" />
+  </c-mvp.section>
+  {% for group in groups %}
+    <c-mvp.section :title="group.email">
+      <c-slot name="actions">
+        <c-badge text="{{ group.on|yesno:'On,Off' }}" variant="{% if group.on %}success{% endif %}" soft />
+      </c-slot>
+      <p class="text-sm text-base-content/70">Sent from <code>{{ group.event_type }}</code>. Turned on by <code>MVP_PAYMENTS["{{ group.setting }}"] = True</code>.</p>
+      <c-list class="mt-2">
+        {% for row in group.rows %}
+          <c-list.row>
+            <div class="list-col-grow">
+              <div class="font-medium">{{ row.state.title }}</div>
+              <div class="text-sm text-base-content/70">{{ row.state.shows }}</div>
+            </div>
+            <form method="post" class="list-col-wrap flex flex-wrap gap-2">
+              {% csrf_token %}
+              <input type="hidden" name="state" value="{{ row.state.key }}">
+              {% if row.inbox %}<c-button :href="row.inbox" text="Open" size="sm" variant="primary" soft target="_blank" rel="noopener" />{% endif %}
+              <c-button type="submit" name="action" value="send" text="Send again" size="sm" />
+              <c-button type="submit" name="action" value="redeliver" text="Deliver the same event again" size="sm" ghost />
+            </form>
+          </c-list.row>
+        {% endfor %}
+      </c-list>
+    </c-mvp.section>
+  {% endfor %}
+{% endblock %}

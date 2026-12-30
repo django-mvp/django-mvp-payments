@@ -102,7 +102,20 @@ MVP_PAYMENTS = {
     "STRIPE_WEBHOOK_SECRET": DEV_ENV.get(
         "STRIPE_TEST_WEBHOOK_SECRET", "whsec_not_a_real_secret"
     ),
+    # The site's own billing emails, each turned on by itself. Off by default; turn
+    # off the matching Stripe customer email in its dashboard when turning one on.
+    "STRIPE_EMAIL_RECEIPT": True,
+    "STRIPE_EMAIL_PAYMENT_FAILED": True,
+    "STRIPE_EMAIL_TRIAL_ENDING": True,
 }
+
+# Every email goes to Mailpit, a mail catcher whose inbox shows each one's HTML and
+# plain text at phone and desktop widths: docker run -p 8025:8025 -p 1025:1025
+# axllent/mailpit
+EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_HOST = "localhost"
+EMAIL_PORT = 1025
+DEFAULT_FROM_EMAIL = "Payments demo <billing@example.com>"
 
 SITE_ID = 1
 
