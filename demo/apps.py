@@ -34,8 +34,14 @@ class DemoConfig(AppConfig):
     verbose_name = "Demo"
 
     def ready(self):
-        """Register the sidebar entries and the site-naming hook."""
+        """Register the sidebar entries and the site-naming and Stripe hooks."""
         from demo import menus  # noqa: F401
+        from demo.receivers import log_failed_payment
+        from mvp_payments.stripe.signals import stripe_event_received
+
+        stripe_event_received.connect(
+            log_failed_payment, dispatch_uid="demo-log-failed-payment"
+        )
 
         # Django skips post_migrate for an app with no models, so the hook hangs off the
         # sites app, and connecting it before SiteConfig.ready() means example.com is never made.

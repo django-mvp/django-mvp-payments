@@ -1,6 +1,7 @@
 """The webhook Stripe calls, and the handoffs to Stripe's own pages."""
 
 import logging
+from functools import partial
 from typing import cast
 
 import stripe
@@ -8,6 +9,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.models import AbstractUser
 from django.core.cache import cache
+from django.db import transaction
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import redirect
 from django.urls import NoReverseMatch, reverse
@@ -26,6 +28,7 @@ from . import conf
 from .catalogue import Catalogue
 from .limits import RateLimit
 from .models import Customer, Subscription
+from .signals import stripe_event_received
 
 logger = logging.getLogger(__name__)
 
@@ -76,7 +79,48 @@ def webhook(request: HttpRequest) -> HttpResponse:
             "Could not handle Stripe event %s: %s.", event.id, type(error).__name__
         )
         return HttpResponse(status=500)
+    transaction.on_commit(partial(announce, event))
     return HttpResponse()
+
+
+def announce(event: stripe.Event) -> None:
+    """Tell the project's receivers about an event the app has finished handling.
+
+    A receiver that raises is logged by the event's identifier and type, never its
+    body, which holds personal details, and does not stop the others.
+
+    Args:
+        event: The verified event.
+    """
+    customer = Customer.objects.filter(stripe_id=stripe_id_of(event)).first()
+    results = stripe_event_received.send_robust(
+        sender=stripe.Event, event=event, customer=customer
+    )
+    for result in results:
+        response = result[1]
+        if isinstance(response, Exception):
+            logger.error(
+                "A receiver of Stripe event %s (%s) failed with %s.",
+                event.id,
+                event.type,
+                type(response).__name__,
+            )
+
+
+def stripe_id_of(event: stripe.Event) -> str | None:
+    """Find the Stripe customer an event is about, whatever its type.
+
+    Args:
+        event: The verified event.
+
+    Returns:
+        The customer's identifier, or ``None`` when the event's object names none.
+    """
+    event_object = event.data.object
+    if getattr(event_object, "object", None) == "customer":
+        return str(event_object.id)
+    named = getattr(event_object, "customer", None)
+    return named if isinstance(named, str) else None
 
 
 def customer_for(event: stripe.Event) -> Customer | None:
