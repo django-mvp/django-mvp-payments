@@ -1,0 +1,79 @@
+# Reacting to Stripe events
+
+The Stripe app sends a Django signal for every event the webhook verifies, so your project can act
+on what happens at Stripe, such as emailing a customer whose payment failed, granting something when
+a checkout completes or warning someone before a trial ends. It needs no second webhook endpoint and
+no second signing secret.
+
+## `stripe_event_received`
+
+`mvp_payments.stripe.signals.stripe_event_received`
+
+It is sent once for each verified event, after the app has finished with it: the plan catalogue
+is cleared, or the customer synced. So a receiver reading the customer's subscriptions sees what
+Stripe holds now. It is sent for every event type Stripe delivers to the endpoint, including types
+the app itself ignores, such as `invoice.paid` or `customer.subscription.trial_will_end`.
+
+The sender is `stripe.Event`. A receiver is called with:
+
+`event`
+: The verified `stripe.Event`.
+
+`customer`
+: The `Customer` the event is about, or `None`. It is found from the Stripe customer the event's
+  object names, whatever the type. It is `None` when the event names no customer, when the site
+  keeps no such customer, and for `customer.deleted`, since the record has gone by then.
+
+An example, connected when your app starts:
+
+```python
+# myproject/billing/receivers.py
+from django.dispatch import receiver
+from mvp_payments.stripe.signals import stripe_event_received
+
+from .models import HandledStripeEvent
+
+
+@receiver(stripe_event_received)
+def warn_of_a_failed_payment(sender, event, customer, **kwargs):
+    if event.type != "invoice.payment_failed" or customer is None:
+        return
+    _, created = HandledStripeEvent.objects.get_or_create(stripe_id=event.id)
+    if created:
+        send_payment_failed_email.delay(customer.user_id)
+```
+
+Import the module from your app's `AppConfig.ready()` so the receiver is connected.
+
+## When it is sent, and when it is not
+
+| Event | Signal | Webhook answers |
+|---|---|---|
+| Does not verify | No | 400 |
+| Verifies, and Stripe cannot be asked while syncing | No | 500, and Stripe sends the event again |
+| Verifies and is handled, whatever its type | Yes | 200 |
+
+When Stripe sends an event again after a 500, the signal is sent once that attempt succeeds.
+
+The signal is sent after the transaction the request runs in commits, so a project that sets
+`ATOMIC_REQUESTS` still has its receivers read committed records. With no surrounding transaction it
+is sent straight away.
+
+It is sent with Django's `send_robust`. A receiver that raises does not stop the others and does
+not change the answer: the webhook still answers 200, because Stripe sending the event again would
+not change what the app has already recorded. The failure is logged by the event's identifier and
+type, and never its body, which holds personal details.
+
+## Rules for a receiver
+
+- **Expect the same event twice, and events out of order.** Stripe delivers an event at least once.
+  Check `event.id` against what you have already handled before acting.
+- **Keep it quick.** The webhook answers after every receiver has returned, and Stripe sends the
+  event again when it waits too long. Put slow work, such as sending an email, in a background job.
+- **Read the records, not the event, for what is true now.** An event is a prompt. Ask `customer`
+  for its subscriptions.
+- **Keep personal details out of your logs.** An event's body holds names and email addresses.
+- **Add the event type in Stripe first.** Stripe sends an endpoint only the types it was told
+  to send. See [pointing Stripe at the webhook](../how-to/point-stripe-at-the-webhook.md).
+
+The demo has one receiver, `demo.receivers.log_failed_payment`, which logs `invoice.payment_failed`.

@@ -29,29 +29,6 @@ from tests.stripe_fake import (
 )
 
 
-@pytest.fixture
-def url():
-    return reverse("payments:stripe-webhook")
-
-
-@pytest.fixture
-def deliver(client, url):
-    """Post a webhook body, signed unless told otherwise."""
-
-    def post(payload, signature=None, **headers):
-        if signature is None:
-            signature = sign_webhook(payload)
-        return client.post(
-            url,
-            data=payload,
-            content_type="application/json",
-            HTTP_STRIPE_SIGNATURE=signature,
-            **headers,
-        )
-
-    return post
-
-
 def stripe_now_holds(fake, customer_id, *subscriptions):
     fake.respond("GET", f"/v1/customers/{customer_id}", customer_payload(customer_id))
     fake.respond_with_list("/v1/subscriptions", list(subscriptions))

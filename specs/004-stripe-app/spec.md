@@ -227,6 +227,48 @@ customer. Repeat with Stripe unreachable and confirm nothing was deleted.
 
 ---
 
+### User Story 7 - A developer acts on the events Stripe sends (Priority: P2)
+
+Issue: https://github.com/django-mvp/django-mvp-payments/issues/143
+
+A developer who wants to email a customer whose payment failed, grant something when a checkout
+completes or warn someone before their trial ends connects a receiver to a signal the app sends for
+every verified webhook event. The receiver runs after the app has brought its records into step, so
+it reads current subscription state, and the project needs no second webhook endpoint with its own
+signing secret.
+
+**Why this priority**: The webhook is the only place a project hears of what happens on Stripe, and
+without the signal the project has to repeat the signature check and can run before the records are
+current.
+
+**Independent Test**: Connect a receiver, send the app signed events of a type it handles and of one
+it ignores, and confirm the receiver is called with the event and the matching customer after the
+records are written. Send one with a bad signature, one while Stripe cannot be asked, and one to a
+receiver that raises, and confirm what each answers.
+
+**Acceptance Scenarios**:
+
+1. **Given** a receiver is connected, **When** a verified subscription event arrives, **Then** the
+   receiver is called after the customer is synced, with the event and that customer, and reads the
+   subscription as Stripe now holds it.
+2. **Given** a receiver is connected, **When** a verified event of a type the app does not handle
+   arrives, such as `invoice.payment_failed`, **Then** the receiver is called with the event and the
+   customer the event names.
+3. **Given** a verified event about nobody the site keeps, **When** it arrives, **Then** the receiver
+   is called with no customer.
+4. **Given** a request whose signature does not verify, **When** it arrives, **Then** no receiver is
+   called.
+5. **Given** Stripe cannot be asked while syncing, **When** the event arrives, **Then** no receiver
+   is called and the webhook answers 500, and the receiver is called when Stripe sends the event again
+   and it succeeds.
+6. **Given** a receiver raises, **When** a verified event arrives, **Then** the other receivers are
+   still called, the webhook answers 200, and the log names the event's identifier and type and holds
+   nothing of its body.
+7. **Given** the request runs inside a transaction, **When** a verified event arrives, **Then** no
+   receiver is called until the transaction commits.
+
+---
+
 ### Edge Cases
 
 - A webhook arrives for a customer who was never tied to a user: acknowledged, nothing recorded.
@@ -245,6 +287,10 @@ customer. Repeat with Stripe unreachable and confirm nothing was deleted.
   setting changes.
 - The extra is installed but `mvp_payments.stripe` is not in `INSTALLED_APPS`: nothing is mounted,
   migrated or contributed.
+- Stripe sends the same event twice, or events out of order: a receiver is called each time, so it
+  checks the event's identifier before acting.
+- Stripe reports a customer deleted: the receiver is called after the records are removed, with no
+  customer.
 
 ## Requirements *(mandatory)*
 
@@ -313,6 +359,17 @@ customer. Repeat with Stripe unreachable and confirm nothing was deleted.
   here. Where Stripe cannot be reached or refuses, it MUST raise, so that the account's deletion
   fails as a whole. A customer Stripe no longer has MUST count as deleted.
 - **FR-024**: How a project declares the kinds MUST be documented, in the README and as a how-to.
+
+- **FR-025**: The app MUST send a signal, `mvp_payments.stripe.signals.stripe_event_received`, for
+  every verified webhook event, whatever its type, after the app has finished handling it. It MUST
+  carry the event and the customer the event names, read after the sync, or no customer when the event
+  names none the app keeps.
+- **FR-026**: The signal MUST be sent after the transaction the request runs in commits, and MUST
+  NOT be sent for an event that fails verification or whose sync fails.
+- **FR-027**: The signal MUST be sent so that a receiver that raises neither stops the others nor
+  changes the answer, and MUST be logged by the event's identifier and type only.
+- **FR-028**: The signal's arguments, an example receiver and the rules a receiver follows MUST be
+  documented, and the demo MUST include one receiver that logs `invoice.payment_failed`.
 
 ### Key Entities
 

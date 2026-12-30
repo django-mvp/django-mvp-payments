@@ -31,6 +31,10 @@ when your project's cache is shared across processes, as the
 answers, and what it does with each event, is in the
 [webhook reference](../reference/stripe-app.md#the-webhook).
 
+To act on an event yourself, such as `invoice.payment_failed`, add its type to the endpoint in the
+Stripe Dashboard and connect a receiver, as [reacting to Stripe events](../reference/stripe-events.md)
+explains. Stripe sends an endpoint only the types it is told to.
+
 If webhooks were missed, for example while the endpoint was down, bring the records back into step
 with `python manage.py stripe_sync`. See the
 [command reference](../reference/stripe-app.md#the-stripe_sync-command).

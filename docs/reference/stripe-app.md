@@ -496,6 +496,9 @@ newer one about the same subscription therefore leaves the same records.
 | `customer.deleted` | The one whose `stripe_id` is the deleted customer |
 | Any other type | None |
 
+Once the records are in step, the app announces the event to your own code with the
+[`stripe_event_received` signal](stripe-events.md), for every verified event of every type.
+
 A verified `product.*` or `price.*` event also calls `Catalogue.clear()`, so the next read of the
 catalogue asks Stripe and the plans page shows the change. An event that does not verify clears
 nothing. The clearing reaches the plans page only when the cache is shared across processes; see
@@ -544,6 +547,10 @@ undescribed.
 
 `mvp_payments.stripe.views.customer_for(event)`
 : Finds the `Customer` a verified webhook event is about, or `None`.
+
+`mvp_payments.stripe.views.announce(event)` and `stripe_id_of(event)`
+: Send the signal for a handled event, and find the Stripe customer identifier an event's object
+  names, whatever its type.
 
 `mvp_payments.stripe.models.logger` and `mvp_payments.stripe.views.logger`
 : The modules' loggers, named after the module. They record error types and identifiers, never a

@@ -9,6 +9,7 @@ browser.
 """
 
 import importlib.util
+import logging
 import re
 from pathlib import Path
 
@@ -17,16 +18,19 @@ import stripe
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.management import call_command
+from django.urls import reverse
 
 from demo import settings as demo_settings
 from mvp_payments.stripe.catalogue import Catalogue
 from mvp_payments.stripe.models import Customer as StripeCustomer
 from mvp_payments.stripe.models import Subscription as StripeSubscription
-from tests.factories import StripeSubscriptionFactory
+from tests.factories import StripeCustomerFactory, StripeSubscriptionFactory
 from tests.stripe_fake import (
     customer_payload,
+    event_payload,
     price_payload,
     product_payload,
+    sign_webhook,
     subscription_payload,
 )
 
@@ -105,6 +109,44 @@ class TestDemoWebhookSecret:
         settings = load_demo_settings()
 
         assert settings.MVP_PAYMENTS["STRIPE_WEBHOOK_SECRET"]
+
+
+class TestDemoStripeReceiver:
+    def deliver_event(self, client, event_type):
+        payload = event_payload(
+            event_type,
+            {"id": "in_1", "object": "invoice", "customer": "cus_1"},
+            stripe_id="evt_demo",
+        )
+        return client.post(
+            reverse("payments:stripe-webhook"),
+            data=payload,
+            content_type="application/json",
+            HTTP_STRIPE_SIGNATURE=sign_webhook(payload),
+        )
+
+    def test_a_failed_payment_is_logged_with_the_customer_and_the_event(
+        self, client, db, caplog, stripe_fake, django_capture_on_commit_callbacks
+    ):
+        customer = StripeCustomerFactory(stripe_id="cus_1")
+        caplog.set_level(logging.WARNING, logger="demo.receivers")
+
+        with django_capture_on_commit_callbacks(execute=True):
+            self.deliver_event(client, "invoice.payment_failed")
+
+        (record,) = caplog.records
+        assert str(customer.pk) in record.getMessage()
+        assert "evt_demo" in record.getMessage()
+
+    def test_another_event_is_not_logged(
+        self, client, db, caplog, stripe_fake, django_capture_on_commit_callbacks
+    ):
+        caplog.set_level(logging.WARNING, logger="demo.receivers")
+
+        with django_capture_on_commit_callbacks(execute=True):
+            self.deliver_event(client, "invoice.paid")
+
+        assert caplog.records == []
 
 
 class TestSidebarMenu:
