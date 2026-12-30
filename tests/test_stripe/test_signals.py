@@ -1,7 +1,5 @@
 """The signal a verified webhook event is announced with."""
 
-import logging
-
 import pytest
 import stripe
 from django.db import transaction
@@ -26,7 +24,7 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
-def received(django_capture_on_commit_callbacks):
+def received():
     """Collect what the signal carries, running the callbacks a commit would."""
     calls = []
 
@@ -68,7 +66,9 @@ class TestTheSignalIsSentAfterTheCustomerIsSynced:
         customer = StripeCustomerFactory(stripe_id="cus_1")
         StripeSubscriptionFactory(customer=customer, stripe_id="sub_1", status="active")
         stripe_holds(
-            stripe_fake, "cus_1", subscription_payload("sub_1", "cus_1", status="past_due")
+            stripe_fake,
+            "cus_1",
+            subscription_payload("sub_1", "cus_1", status="past_due"),
         )
         seen = []
         stripe_event_received.connect(
@@ -216,10 +216,8 @@ class TestAReceiverThatFails:
         stripe_event_received.disconnect(dispatch_uid="failing")
 
     def test_it_does_not_make_the_webhook_fail_or_stop_the_others(
-        self, post, received, failing, caplog
+        self, post, received, failing
     ):
-        caplog.set_level(logging.DEBUG)
-
         response = post(event_payload("ping", {"object": "ping"}))
 
         assert response.status_code == 200

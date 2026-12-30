@@ -93,9 +93,11 @@ def announce(event: stripe.Event) -> None:
         event: The verified event.
     """
     customer = Customer.objects.filter(stripe_id=stripe_id_of(event)).first()
-    for _receiver, response in stripe_event_received.send_robust(
+    results = stripe_event_received.send_robust(
         sender=stripe.Event, event=event, customer=customer
-    ):
+    )
+    for result in results:
+        response = result[1]
         if isinstance(response, Exception):
             logger.error(
                 "A receiver of Stripe event %s (%s) failed with %s.",
