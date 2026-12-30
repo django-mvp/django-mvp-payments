@@ -8,8 +8,8 @@ stripe_event_received = Signal()
 The sender is ``stripe.Event``. Receivers are called with:
 
 * ``event``: the verified ``stripe.Event``.
-* ``customer``: the ``Customer`` the event is about, read after the app brought it into step
-  with Stripe, or ``None`` when the event is about no customer the site keeps.
+* ``customer``: the ``Customer`` the event is about, read after the app brought it
+  into step with Stripe, or ``None`` when the event is about no customer the site keeps.
 
 It is sent for every event type Stripe delivers to the endpoint, including types the app
 ignores. It is sent after the transaction the request runs in, if any, commits, and with

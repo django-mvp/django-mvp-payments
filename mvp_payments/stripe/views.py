@@ -86,8 +86,8 @@ def webhook(request: HttpRequest) -> HttpResponse:
 def announce(event: stripe.Event) -> None:
     """Tell the project's receivers about an event the app has finished handling.
 
-    A receiver that raises is logged by the event's identifier and type, never its body, which
-    holds personal details, and does not stop the others.
+    A receiver that raises is logged by the event's identifier and type, never its
+    body, which holds personal details, and does not stop the others.
 
     Args:
         event: The verified event.

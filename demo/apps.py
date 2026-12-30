@@ -34,7 +34,7 @@ class DemoConfig(AppConfig):
     verbose_name = "Demo"
 
     def ready(self):
-        """Register the sidebar entries, the site-naming hook and the Stripe receiver."""
+        """Register the sidebar entries and the site-naming and Stripe hooks."""
         from demo import menus  # noqa: F401
         from demo.receivers import log_failed_payment
         from mvp_payments.stripe.signals import stripe_event_received

@@ -165,10 +165,12 @@ class TestTheSignalWaitsForTheTransactionTheRequestRunsIn:
     def test_a_receiver_hears_nothing_until_it_commits(
         self, deliver, received, django_capture_on_commit_callbacks
     ):
-        with django_capture_on_commit_callbacks() as callbacks:
-            with transaction.atomic():
-                deliver(event_payload("ping", {"object": "ping"}))
-                heard_inside = len(received)
+        with (
+            django_capture_on_commit_callbacks() as callbacks,
+            transaction.atomic(),
+        ):
+            deliver(event_payload("ping", {"object": "ping"}))
+            heard_inside = len(received)
 
         assert heard_inside == 0
         assert len(callbacks) == 1
