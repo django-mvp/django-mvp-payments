@@ -158,11 +158,8 @@ class TestWhenNothingIsSent:
         assert not EmailedEvent.objects.exists()
         assert emails_log_errors(caplog) == []
 
-    @pytest.mark.parametrize("address", ["", None])
-    def test_an_account_with_no_address_sends_nothing(
-        self, post, person, address, caplog
-    ):
-        person.email = address or ""
+    def test_an_account_with_no_address_sends_nothing(self, post, person, caplog):
+        person.email = ""
         person.save()
 
         response = post(paid())
@@ -1182,7 +1179,7 @@ class TestTheTrialEndingEmail(TrialCase):
 
         (context,) = written
         assert context["cancelling"] is False
-        assert context["first_payment"] is not None
+        assert context["first_payment"] == Money(2500, "usd")
 
     def test_a_zero_decimal_currency_is_stated_as_stripe_states_it(
         self, post, person, stripe

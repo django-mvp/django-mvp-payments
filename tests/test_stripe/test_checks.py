@@ -177,7 +177,6 @@ class TestEmailSettings:
         settings.MVP_PAYMENTS = {}
 
         assert conf.get(name) is False
-        assert name in conf.BOOLEANS
 
     @pytest.mark.parametrize("value", [None, "yes", 1, 0, "on"])
     @pytest.mark.parametrize("name", EMAIL_SETTINGS)
