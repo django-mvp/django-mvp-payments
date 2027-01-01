@@ -39,6 +39,19 @@ number of seconds above zero. A key the app does not read is warned about by a
   a worker for about three times this long. Stripe answers every call the app makes in well under a
   second, and a worker left waiting is one a page cannot use.
 
+`STRIPE_EMAIL_RECEIPT`
+: Whether the site emails a person a receipt when Stripe reports an invoice paid. Optional, `False`
+  when not set. Only `True` or `False`: anything else is reported by
+  `mvp_payments_stripe.E005`.
+
+`STRIPE_EMAIL_PAYMENT_FAILED`
+: Whether the site emails a person when Stripe reports a payment failed. Optional, `False` when not
+  set, and only `True` or `False`.
+
+`STRIPE_EMAIL_TRIAL_ENDING`
+: Whether the site emails a person when Stripe reports a trial is about to end. Optional, `False`
+  when not set, and only `True` or `False`.
+
 Neither secret value appears in a template, a log message or an error page. The webhook marks the
 signing secret as sensitive, and building the Stripe client marks both secrets as sensitive, so an
 error report Django builds, such as the one `AdminEmailHandler` mails, shows them as stars. The same
@@ -60,6 +73,7 @@ at info and debug level, so leave that logger above those levels in production.
 | `mvp_payments_stripe.E002` | `MVP_PAYMENTS["STRIPE_WEBHOOK_SECRET"]` is missing or empty |
 | `mvp_payments_stripe.E003` | `MVP_PAYMENTS` is not a dictionary |
 | `mvp_payments_stripe.E004` | `STRIPE_TIMEOUT` or `STRIPE_CATALOGUE_TIMEOUT` is not a whole number of seconds above zero |
+| `mvp_payments_stripe.E005` | `STRIPE_EMAIL_RECEIPT`, `STRIPE_EMAIL_PAYMENT_FAILED` or `STRIPE_EMAIL_TRIAL_ENDING` is not `True` or `False`. The message names the setting |
 | `mvp_payments_stripe.W001` | `CACHES["default"]` is Django's dummy cache. The catalogue is never kept and every view of the plans page asks Stripe, the rate limits cannot count and so refuse every checkout and portal request, and the pause on the return from Stripe never holds |
 | `mvp_payments_stripe.W002` | `MVP_PAYMENTS` has a key the app does not read. The message names the nearest setting when there is one |
 | `mvp_payments_stripe.W003` | `CACHES["default"]` is a local-memory cache. Each process keeps its own copy of the catalogue, its own rate-limit counts and its own return pause, so a change to the plans that Stripe reports reaches only the worker that heard of it. It suits a single process only: use a cache every worker shares |

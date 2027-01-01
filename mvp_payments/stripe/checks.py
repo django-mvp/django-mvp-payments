@@ -30,8 +30,8 @@ def check_settings(app_configs: Any, **kwargs: Any) -> list[CheckMessage]:
         **kwargs: The rest of the check framework's arguments.
 
     Returns:
-        One error for each missing secret and each timeout that is not a whole, positive
-        number of seconds, and one warning for each key the app does not read. A message
+        One error for each missing secret, each timeout that is not a whole, positive
+        number of seconds and each email setting that is not ``True`` or ``False``, and one warning for each key the app does not read. A message
         names the setting, never a value.
     """
     try:
@@ -67,6 +67,15 @@ def check_settings(app_configs: Any, **kwargs: Any) -> list[CheckMessage]:
         )
         for name in conf.SECONDS
         if name in configured and not conf.is_seconds(configured[name])
+    )
+    messages.extend(
+        Error(
+            _("MVP_PAYMENTS['%(name)s'] must be True or False.") % {"name": name},
+            hint=_("Set it to True to send the email, or leave it out or False."),
+            id="mvp_payments_stripe.E005",
+        )
+        for name in conf.BOOLEANS
+        if name in configured and not isinstance(configured[name], bool)
     )
     for name in configured:
         if name in conf.DEFAULTS:
