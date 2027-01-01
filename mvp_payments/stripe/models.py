@@ -457,13 +457,7 @@ class Customer(models.Model):
                 needed.add(subscription["items"]["data"][0]["price"]["product"])
             except (KeyError, IndexError, TypeError):
                 continue
-        names = {
-            price["product"]["id"]: price["product"]["name"]
-            for price in Catalogue.cached()
-        }
-        for product_id in needed - names.keys():
-            names[product_id] = stripe_client.v1.products.retrieve(product_id).name
-        return names
+        return Catalogue.product_names(stripe_client, needed)
 
     @sensitive_variables()
     def subscription_fields(
