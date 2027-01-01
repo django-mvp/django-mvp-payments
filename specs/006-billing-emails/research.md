@@ -38,6 +38,8 @@ and the installed django-mvp 0.53.0, before the specification was written.
 |---|---|---|
 | Receiver for the event signal | `mvp_payments/stripe/signals.py`, `views.announce()` | The signal exists; only a receiver is new. |
 | Reading Stripe | `mvp_payments/stripe/client.py` `client()`, `is_missing()` | Used as it is. |
+| Timestamps to datetimes | `mvp_payments/stripe/models.py` `from_epoch()` | Used as it is. |
+| Naming a product | `Customer.product_names` pattern, `Catalogue.cached()` then `products.retrieve` | Reused; moved to a shared function if the receipt needs it outside `Customer`. |
 | Money and frequency wording | `mvp_payments/money.py` `Money`, `frequency_words` | Used as they are. |
 | Setting defaults, key check, error checks | `conf.DEFAULTS`, `checks.check_settings` | Three keys join `DEFAULTS`; one new error id beside E004. |
 | Email layout, text, button, note | django-mvp `mvp/email/base.html`, `cotton/mvp/email/*` | Used. Nothing there holds a label and amount row, so the two row components are new. |

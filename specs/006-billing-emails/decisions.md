@@ -113,7 +113,8 @@ FR-007 is a MUST. A cache entry is forgotten on a flush and guards nothing on th
 cache each worker keeps for itself, both of which the app's own checks warn about. A table, unique
 on the event's identifier, is claimed before the email is written and removed when it cannot be
 sent, so two deliveries at once send one email and a failed send does not count. It holds the
-identifier and the time only. Rows older than thirty days go when a new one is claimed.
+identifier and the time only. Rows older than thirty days go when a new one is claimed, so the table
+stays small and `created` is left unindexed.
 
 **ADR:** 0018
 
@@ -124,3 +125,11 @@ Bringing the packages up to date finds django-mvp 0.54.0 capped out by this repo
 release, and compliance's own release is the one that lifts the hold.
 
 **ADR:** none — a dependency note, not a decision about the package's design
+
+### D3 — A failed payment is emailed only for an open invoice, as approved
+
+FR-015 says the invoice must still be open. On an account whose retry settings mark an invoice
+uncollectible after the last attempt, the final-attempt email may not go out. The approved words
+are kept; the how-to names that retry setting. Raised in the report as a question for the spec.
+
+**ADR:** none — a reading of an approved requirement

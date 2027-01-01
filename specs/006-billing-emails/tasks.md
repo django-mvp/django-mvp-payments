@@ -1,5 +1,7 @@
 # Tasks: Billing emails
 
+Groups 2 to 4 all edit `emails.py` and its test module, so they are built one after another.
+
 Ordered. Test-first wherever there is behaviour. The prototype's templates and the two row
 components are the starting point; its `proto_` keys, direct call, demo page and seed command are
 not carried over. A task documents a public name where it adds it.
@@ -12,16 +14,26 @@ not carried over. A task documents a public name where it adds it.
   tuple; `checks.check_settings` reports any set to a non-bool under a new id, naming the
   setting, and W002 knows them. Tests in `tests/test_stripe/test_checks.py`. Document in
   `docs/reference/stripe-app.md`.
-- [ ] T002 `EmailedEvent` model, migration, `claim()` and `release()` with the thirty-day
-  pruning, in `mvp_payments/stripe/models.py`. Tests: a second claim of one identifier fails, a
-  released one can be claimed again, an old row is removed. Document the model.
-- [ ] T003 `mvp_payments/stripe/emails.py`: the table of the three emails, the receiver
-  connected in `StripeConfig.ready()`, recipient lookup (site account, address, active), claim and
-  release around one send, failure logging by identifier and type, `render_email()` in the
-  recipient's language and time zone, the shared base context and the base layout template. Tests
+- [ ] T002 `EmailedEvent` model and migration, with `claim()` (inside a savepoint) and `release()` on
+  its manager and the thirty-day pruning, in `mvp_payments/stripe/models.py`; `EmailedEventFactory`
+  in `tests/factories.py`. Tests: a second claim of one identifier fails without spoiling the
+  surrounding transaction, a released one can be claimed again, an old row is removed. Document the
+  model.
+- [ ] T003 `mvp_payments/stripe/emails.py`: the `BillingEmail` class (event type, setting, prefix;
+  `recipient()`, `render()`, `send()`) and the thin receiver connected in `StripeConfig.ready()`;
+  recipient lookup (site account, address, active); claim and release around one send; failure
+  logging by identifier, type and exception class only; rendering in the recipient's language and
+  time zone read with `.get("language")`; the shared base context and base layout template. In
+  `tests/stripe_fake.py`: an invoice payload builder (parent subscription details, lines, taxes,
+  status, next attempt, `amount_paid`) and the trial fields on `subscription_payload`, for the
+  stories to call. Tests
   through the real webhook with `stripe_fake`: setting off sends nothing; an unknown customer, no
   address and an inactive account send nothing; a send that fails leaves the webhook's answer
-  unchanged and releases the claim; a repeated and a concurrent delivery send one.
+  unchanged, releases the claim, and logs the class name only (no address, no exception text); a
+  repeated and a concurrent delivery send one; every not-sent test also asserts the emails logger
+  logged no error, so a crash cannot pass as "nothing sent"; a person with language `de` and
+  time zone `Asia/Tokyo` gets a date rendered in German on the Tokyo day, a person on automatic
+  gets `LANGUAGE_CODE`, and a project with one language (no language key) still sends.
 
 ## Phase 2 — User Story 1: a subscriber checks what they paid (P1)
 
@@ -29,10 +41,10 @@ not carried over. A task documents a public name where it adds it.
 
 - [ ] T004 [US1] `<c-stripe.email.summary>` and `<c-stripe.email.summary-row>`; reference entries
   with attributes. Component tests in `tests/test_components/test_stripe.py`.
-- [ ] T005 [US1] Receipt: fetch the invoice, its lines' products and tax rates' names; context,
-  subject, text and HTML templates; no receipt for a zero or non-subscription invoice; plan from
+- [ ] T005 [US1] Receipt: fetch the invoice with every page of lines, each line's product and each tax rate's name; context,
+  subject, text and HTML templates; no receipt unless `amount_paid` is above zero on a subscription invoice, and Stripe's total shown beside the amount paid when a credit balance made them differ; plan from
   the site's record or Stripe's product; line labels for credit, remaining time and seats; hosted
-  invoice and PDF links; no greeting without a first name. Tests for scenarios 1–7 including JPY.
+  invoice and PDF links; no greeting without a first name. Tests for scenarios 1–7 including JPY, a second page of lines and a starting balance.
   Document in `docs/reference/stripe-events.md`.
 
 ## Phase 3 — User Story 2: a subscriber whose payment failed (P1)
@@ -40,16 +52,20 @@ not carried over. A task documents a public name where it adds it.
 ### Group 3
 
 - [ ] T006 [US2] Failed payment: fetch the invoice, stop unless open and subscription-billing;
-  retry and final variants with the order of links; the link to the user subscriptions page is
-  absolute. Tests for scenarios 1–5, and one that follows the link signed out and lands on the
-  subscriptions page after signing in (scenario 6). Document.
+  retry and final variants with the order of links; the plan falls back to Stripe's product when the site holds no subscription; the link to the
+  user subscriptions page is absolute. Tests for scenarios 1–5, one with no `Subscription` row,
+  and one that the link equals the absolute address of `payments:stripe-subscription` (scenario 6:
+  the sign-in redirect already has its test). Document.
 
 ## Phase 4 — User Story 3: a subscriber whose trial is ending (P2)
 
 ### Group 4
 
 - [ ] T007 [US3] Trial ending: fetch the subscription, stop unless trialing; preview of the next
-  invoice, the schedule's next phase, whether a payment method is on file; the four variants (card
+  invoice (`schedule=<id>` when the subscription has a schedule, else `subscription=<id>`, asserted by
+  the fake), the schedule's next phase, whether a payment method is on file (the subscription's or
+  the customer's default payment method or source); cancelling means `cancel_at_period_end` or
+  `cancel_at` at or before `trial_end`; the four variants (card
   on file, plan change, no payment method with the trial settings' end behaviour, cancelling). The
   date and wording are built in the context. Tests for scenarios 1–6. Document.
 
@@ -58,8 +74,7 @@ not carried over. A task documents a public name where it adds it.
 ### Group 5
 
 - [ ] T008 [US4] Tests that a project's template of each of the nine names, and of either row
-  component, replaces the package's; the settings-off and one-on scenarios; the unknown-key check
-  knows the three. Add the three event types to the demo's `stripe listen` list and any demo
+  component, replaces the package's. Depends on T005–T007, so it runs last. Add the three event types to the demo's `stripe listen` list and any demo
   settings needed.
 - [ ] T009 [US4] `docs/how-to/turn-on-the-billing-emails.md` (each setting, its event type, the
   Stripe customer email to turn off, the site address the links use, the note on a slow backend),
