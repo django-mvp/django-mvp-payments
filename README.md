@@ -41,7 +41,7 @@ nothing on offer. Nothing here is stable.
 
 - Python 3.12+
 - Django 5.2, 6.0 or 6.1
-- django-mvp 0.51 or later, before 0.54
+- django-mvp 0.51 or later
 - For Stripe, the `stripe-lite` extra and a Stripe account
 
 ## Install
