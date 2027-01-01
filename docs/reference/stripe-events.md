@@ -89,6 +89,26 @@ when they have one.
 One event sends at most one receipt. If Stripe cannot be asked, nothing is sent, the failure is
 logged, and Stripe's next delivery of the event tries again.
 
+### The failed-payment email
+
+With `STRIPE_EMAIL_PAYMENT_FAILED` set to `True`, the app emails the account's address when Stripe
+reports `invoice.payment_failed`. The app retrieves the invoice from Stripe and sends nothing unless
+its status is `open` and it bills a subscription. An invoice Stripe has marked uncollectible, and one
+that is paid or void, is not emailed, and neither is an invoice with no subscription.
+
+The email names the plan (the site's record of the subscription, otherwise the first line's product
+as Stripe names it), the amount due, the invoice number and, when Stripe has scheduled one, the date
+of the next attempt. It has two variants:
+
+- **Stripe will try again.** The email says when. Its first link, a button, is to the user
+  subscriptions page, to update the payment details. The second is to the hosted invoice, to pay now.
+- **Stripe will not try again.** The email says so. Its first link, a button, is to the hosted
+  invoice, to pay it. The second is to the subscriptions page.
+
+Both links are absolute, and the subscriptions page's is built on the current `Site`. One event sends
+at most one email, and a failure to ask Stripe is logged and tried again on its next delivery, as for
+the receipt.
+
 ## Rules for a receiver
 
 - **Expect the same event twice, and events out of order.** Stripe delivers an event at least once.

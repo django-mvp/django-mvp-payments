@@ -6,12 +6,15 @@ receipt is tested after them, with Stripe answered by a fake.
 """
 
 import logging
+import re
 from datetime import UTC, datetime
 
 import pytest
+from django.contrib.sites.models import Site
 from django.core import mail
 from django.core.mail.backends.base import BaseEmailBackend
 from django.test import override_settings
+from django.urls import reverse
 from mvp.preferences import registry
 
 from mvp_payments.money import Money
@@ -578,3 +581,207 @@ class TestWhenNoReceiptIsSent(ReceiptCase):
         post(paid_invoice(invoice))
 
         assert len(mail.outbox) == 1
+
+
+NEXT_ATTEMPT = 1_790_300_000  # 1 October 2026
+NEXT_ATTEMPT_YEAR = "2026"
+
+
+class FailedPaymentCase:
+    """Tests of the real failed-payment email, which replace the throwaway email."""
+
+    @pytest.fixture(autouse=True)
+    def probe_email(self, settings):
+        settings.MVP_PAYMENTS = {
+            **settings.MVP_PAYMENTS,
+            "STRIPE_EMAIL_PAYMENT_FAILED": True,
+        }
+
+
+def open_invoice(stripe_id="in_1", **changes):
+    return invoice_payload(
+        stripe_id,
+        "cus_1",
+        **{
+            "status": "open",
+            "amount_paid": 0,
+            "amount_due": 2000,
+            "paid_at": None,
+            "next_payment_attempt": NEXT_ATTEMPT,
+            **changes,
+        },
+    )
+
+
+def failed_invoice(invoice, stripe_id="evt_1"):
+    return event_payload("invoice.payment_failed", invoice, stripe_id=stripe_id)
+
+
+def links_in(text):
+    """Every address in the text, in the order it appears."""
+    return re.findall(r"https?://[^\s\"'<>]+", text)
+
+
+def subscriptions_address():
+    domain = Site.objects.get_current().domain
+    return f"//{domain}{reverse('payments:stripe-subscription')}"
+
+
+def the_two_links(text):
+    """The subscriptions page and the hosted invoice, in the order they appear."""
+    return [
+        address
+        for address in links_in(text)
+        if subscriptions_address() in address or "invoice.stripe.com" in address
+    ][:2]
+
+
+class TestTheFailedPaymentEmail(FailedPaymentCase):
+    def test_it_names_the_plan_and_the_amount_due_and_says_when_stripe_tries_again(
+        self, post, person, stripe
+    ):
+        StripeSubscriptionFactory(
+            customer=person.stripe_customer, stripe_id="sub_1", product_name="Team plan"
+        )
+        invoice = open_invoice(number="INV-0042")
+        stripe_has(stripe, invoice)
+
+        response = post(failed_invoice(invoice))
+
+        assert response.status_code == 200
+        message, html = sent_receipt()
+        assert message.to == [ADDRESS]
+        for text in (message.subject, message.body, html):
+            assert "Team plan" in text
+        for text in (message.body, html):
+            assert str(Money(2000, "usd")) in text
+            assert "INV-0042" in text
+            assert NEXT_ATTEMPT_YEAR in text
+        assert "Pat" in message.body
+
+    def test_with_a_next_attempt_the_subscriptions_page_comes_before_the_invoice(
+        self, post, person, stripe
+    ):
+        invoice = open_invoice()
+        stripe_has(stripe, invoice)
+
+        post(failed_invoice(invoice))
+
+        message, html = sent_receipt()
+        for text in (message.body, html):
+            first, second = the_two_links(text)
+            assert subscriptions_address() in first
+            assert "https://invoice.stripe.com/i/in_1" in second
+
+    def test_with_no_next_attempt_the_invoice_comes_before_the_subscriptions_page(
+        self, post, person, stripe
+    ):
+        invoice = open_invoice(next_payment_attempt=None)
+        stripe_has(stripe, invoice)
+
+        post(failed_invoice(invoice))
+
+        message, html = sent_receipt()
+        assert NEXT_ATTEMPT_YEAR not in message.body
+        assert NEXT_ATTEMPT_YEAR not in html
+        for text in (message.body, html):
+            first, second = the_two_links(text)
+            assert "https://invoice.stripe.com/i/in_1" in first
+            assert subscriptions_address() in second
+
+    def test_the_two_variants_differ_in_their_subject(self, post, person, stripe):
+        retry = open_invoice("in_1")
+        final = open_invoice("in_2", next_payment_attempt=None)
+        stripe_has(stripe, retry)
+        stripe_has(stripe, final)
+
+        post(failed_invoice(retry, "evt_1"))
+        post(failed_invoice(final, "evt_2"))
+
+        first, second = mail.outbox
+        assert first.subject != second.subject
+
+    def test_the_plan_falls_back_to_the_product_stripe_names(
+        self, post, person, stripe
+    ):
+        invoice = open_invoice()
+        stripe_has(stripe, invoice)
+
+        post(failed_invoice(invoice))
+
+        message, _ = sent_receipt()
+        assert "Team" in message.subject
+
+    def test_the_subscriptions_link_is_the_absolute_address_on_the_current_site(
+        self, post, person, stripe
+    ):
+        Site.objects.filter(pk=Site.objects.get_current().pk).update(
+            domain="billing.example.com"
+        )
+        Site.objects.clear_cache()
+        invoice = open_invoice()
+        stripe_has(stripe, invoice)
+
+        post(failed_invoice(invoice))
+
+        message, html = sent_receipt()
+        expected = f"//billing.example.com{reverse('payments:stripe-subscription')}"
+        assert expected in message.body
+        assert expected in html
+
+    def test_without_a_first_name_there_is_no_greeting(self, post, person, stripe):
+        person.first_name = ""
+        person.save()
+        invoice = open_invoice()
+        stripe_has(stripe, invoice)
+
+        post(failed_invoice(invoice))
+
+        message, _ = sent_receipt()
+        assert "Hi " not in message.body
+        assert str(Money(2000, "usd")) in message.body
+
+
+class TestWhenNoFailedPaymentEmailIsSent(FailedPaymentCase):
+    @pytest.mark.parametrize(
+        "changes",
+        [
+            {"status": "paid"},
+            {"status": "void"},
+            {"status": "uncollectible"},
+            {"subscription": None},
+        ],
+        ids=["paid", "void", "uncollectible", "billing no subscription"],
+    )
+    def test_nothing_is_sent(self, post, person, stripe, caplog, changes):
+        invoice = open_invoice(**changes)
+        stripe_has(stripe, invoice)
+
+        response = post(failed_invoice(invoice))
+
+        assert response.status_code == 200
+        assert mail.outbox == []
+        assert emails_log_errors(caplog) == []
+
+    def test_the_same_event_twice_sends_one_email(self, post, person, stripe):
+        invoice = open_invoice()
+        stripe_has(stripe, invoice)
+
+        post(failed_invoice(invoice))
+        post(failed_invoice(invoice))
+
+        assert len(mail.outbox) == 1
+
+    def test_nothing_is_sent_while_the_setting_is_off(
+        self, post, person, stripe, settings
+    ):
+        settings.MVP_PAYMENTS = {
+            **settings.MVP_PAYMENTS,
+            "STRIPE_EMAIL_PAYMENT_FAILED": False,
+        }
+        invoice = open_invoice()
+        stripe_has(stripe, invoice)
+
+        post(failed_invoice(invoice))
+
+        assert mail.outbox == []

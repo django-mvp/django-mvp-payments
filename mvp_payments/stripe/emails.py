@@ -104,6 +104,54 @@ class BillingEmail:
             "subscriptions_path": reverse(f"{APP_NAMESPACE}:stripe-subscription"),
         }
 
+    @staticmethod
+    def product_of(line: Any) -> str | None:
+        """Find the product a line is for.
+
+        Args:
+            line: One line of an invoice.
+
+        Returns:
+            The product's identifier, or ``None`` for a line that names none.
+        """
+        details = (line.get("pricing") or {}).get("price_details") or {}
+        return details.get("product")
+
+    @staticmethod
+    def subscription_of(invoice: Any) -> str | None:
+        """Find the subscription an invoice bills.
+
+        Args:
+            invoice: The invoice as Stripe states it.
+
+        Returns:
+            The subscription's identifier, or ``None`` for an invoice that bills none.
+        """
+        return ((invoice.get("parent") or {}).get("subscription_details") or {}).get(
+            "subscription"
+        )
+
+    def plan_name(
+        self, subscription_id: str, lines: list[Any], products: dict[str, str]
+    ) -> str:
+        """Name the plan an invoice bills.
+
+        Args:
+            subscription_id: The subscription the invoice bills.
+            lines: The invoice's lines.
+            products: The name of each product on them.
+
+        Returns:
+            The name the site's record of the subscription holds, otherwise the name
+            Stripe gives the first line's product, empty when it gives none.
+        """
+        recorded = Subscription.objects.filter(stripe_id=subscription_id).first()
+        if recorded:
+            return recorded.product_name
+        if not lines:
+            return ""
+        return products.get(self.product_of(lines[0]) or "", "")
+
     def render(self, context: dict[str, Any]) -> tuple[str, str, str]:
         """Render the subject, the plain text and the HTML.
 
@@ -173,9 +221,7 @@ class ReceiptEmail(BillingEmail):
         invoice = stripe_client.v1.invoices.retrieve(
             self.event.data.object["id"]
         ).to_dict()
-        subscription_id = (
-            (invoice.get("parent") or {}).get("subscription_details") or {}
-        ).get("subscription")
+        subscription_id = self.subscription_of(invoice)
         if not subscription_id or invoice["amount_paid"] <= 0:
             return None
         lines = [
@@ -202,19 +248,6 @@ class ReceiptEmail(BillingEmail):
                 for rate in tax_rate_ids
             },
         }
-
-    @staticmethod
-    def product_of(line: Any) -> str | None:
-        """Find the product a line is for.
-
-        Args:
-            line: One line of an invoice.
-
-        Returns:
-            The product's identifier, or ``None`` for a line that names none.
-        """
-        details = (line.get("pricing") or {}).get("price_details") or {}
-        return details.get("product")
 
     def label(self, line: Any, products: dict[str, str]) -> str:
         """Say what one line is for, from the product's name.
@@ -279,16 +312,11 @@ class ReceiptEmail(BillingEmail):
             }
             for tax in invoice.get("total_taxes") or []
         ]
-        recorded = Subscription.objects.filter(
-            stripe_id=data["subscription_id"]
-        ).first()
         return {
             **super().context(user, data),
-            "plan": recorded.product_name
-            if recorded
-            else data["products"].get(self.product_of(data["lines"][0]) or "", "")
-            if data["lines"]
-            else "",
+            "plan": self.plan_name(
+                data["subscription_id"], data["lines"], data["products"]
+            ),
             "number": invoice.get("number"),
             "paid_at": from_epoch(invoice["status_transitions"]["paid_at"]),
             "lines": lines,
@@ -303,8 +331,74 @@ class ReceiptEmail(BillingEmail):
         }
 
 
+class PaymentFailedEmail(BillingEmail):
+    """The email for a subscription invoice whose payment Stripe reports failed.
+
+    It states what the open invoice states: the plan, the amount due and, when Stripe
+    will try again, when. With a next attempt the person is first offered the page
+    where they update their payment details and second the hosted invoice. With none
+    the hosted invoice comes first, because Stripe will not try again.
+    """
+
+    event_type = "invoice.payment_failed"
+    setting = "STRIPE_EMAIL_PAYMENT_FAILED"
+    prefix = "payment_failed"
+
+    def fetch(self) -> dict[str, Any] | None:
+        """Retrieve the invoice.
+
+        Returns:
+            The invoice, the subscription it bills and the name of the product on its
+            first line, or ``None`` unless the invoice is open and bills a
+            subscription: a paid, void or uncollectible invoice is not emailed.
+        """
+        stripe_client = client()
+        invoice = stripe_client.v1.invoices.retrieve(
+            self.event.data.object["id"]
+        ).to_dict()
+        subscription_id = self.subscription_of(invoice)
+        if not subscription_id or invoice["status"] != "open":
+            return None
+        lines = (invoice.get("lines") or {}).get("data") or []
+        product_ids = {
+            product for line in lines[:1] if (product := self.product_of(line))
+        }
+        return {
+            "invoice": invoice,
+            "subscription_id": subscription_id,
+            "lines": lines,
+            "products": Catalogue.product_names(stripe_client, product_ids),
+        }
+
+    def context(self, user: Any, data: dict[str, Any]) -> dict[str, Any]:
+        """Build what the failed payment's templates read.
+
+        Args:
+            user: The person the email is for.
+            data: What :meth:`fetch` returned.
+
+        Returns:
+            The base context with the plan, the invoice's number, the amount due, when
+            Stripe tries again (``None`` when it will not) and the link to the invoice.
+        """
+        invoice = data["invoice"]
+        attempt = invoice.get("next_payment_attempt")
+        return {
+            **super().context(user, data),
+            "plan": self.plan_name(
+                data["subscription_id"], data["lines"], data["products"]
+            ),
+            "number": invoice.get("number"),
+            "amount": Money(invoice["amount_due"], invoice["currency"]),
+            "next_attempt": from_epoch(attempt) if attempt else None,
+            "invoice_url": invoice["hosted_invoice_url"],
+        }
+
+
 #: The email each event type sends. Each email adds itself here.
-EMAILS: dict[str, type[BillingEmail]] = {ReceiptEmail.event_type: ReceiptEmail}
+EMAILS: dict[str, type[BillingEmail]] = {
+    email.event_type: email for email in (ReceiptEmail, PaymentFailedEmail)
+}
 
 
 def send_for_event(

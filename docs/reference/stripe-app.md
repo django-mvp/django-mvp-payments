@@ -602,7 +602,7 @@ undescribed.
   `prefix` (the start of its template names under `mvp_payments/stripe/email/`: `<prefix>_subject.txt`,
   `<prefix>_message.txt` and `<prefix>_message.html`), and overrides `fetch()` to ask Stripe for what
   the email states (`None` means there is nothing to send) and `context(user, data)` to build what
-  the templates read. `recipient()` is the customer's account, or `None` when it is inactive or holds
+  the templates read. `product_of(line)`, `subscription_of(invoice)` and `plan_name(subscription_id, lines, products)` find what an invoice bills and name its plan. `recipient()` is the customer's account, or `None` when it is inactive or holds
   no address. `render(context)` returns the subject, the text and the HTML. `send(user)` renders in
   the person's language and time zone, from their `locale` preferences (the project's
   `LANGUAGE_CODE` when they are on automatic or the project has one language), then sends.
@@ -618,12 +618,21 @@ undescribed.
   `amount`), `invoice_total` (set only when it differs from `total`), `total`, `invoice_url` and
   `pdf_url`. Every amount is a `Money` Stripe states.
 
+`mvp_payments.stripe.emails.PaymentFailedEmail`
+: The failed-payment email, sent for `invoice.payment_failed` when `STRIPE_EMAIL_PAYMENT_FAILED` is
+  `True`. `fetch()` retrieves the invoice and returns `None`, so nothing is sent, unless its status
+  is `open` and it bills a subscription. Its templates are `payment_failed_subject.txt`,
+  `payment_failed_message.txt` and `payment_failed_message.html` in `mvp_payments/stripe/email/`.
+  They read `plan`, `number`, `amount` (the amount due), `next_attempt` (when Stripe tries again, or
+  `None` when it will not) and `invoice_url`, and lay out the links in the order the variant calls
+  for. Every amount is a `Money` Stripe states.
+
 `mvp_payments.stripe.catalogue.Catalogue.product_names(stripe_client, product_ids)`
 : Names products from the cached catalogue, asking Stripe only for one the cache does not hold.
   Returns each product's identifier and name.
 
 `mvp_payments.stripe.emails.EMAILS`
-: The email each Stripe event type sends, by event type. It holds `ReceiptEmail` for `invoice.paid`.
+: The email each Stripe event type sends, by event type. It holds `ReceiptEmail` for `invoice.paid` and `PaymentFailedEmail` for `invoice.payment_failed`.
 
 `mvp_payments.stripe.emails.send_for_event(sender, event, customer, **kwargs)`
 : The receiver of `stripe_event_received` that sends the email an event's type calls for, when its
