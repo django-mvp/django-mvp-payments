@@ -110,3 +110,10 @@ not carried over. A task documents a public name where it adds it.
 - [ ] T016 [US1] Tighten three weak assertions: `first_payment == Money(2500, "usd")` in the
   cancel-after-trial test, drop the `None` address case that duplicates `""`, and drop the
   `conf.BOOLEANS` membership assertion in `tests/test_stripe/test_checks.py`.
+
+### Group 8
+
+- [ ] T017 [US3] The sentence that states when the trial ends no longer ends on the time, so an
+  English time written "6:25 a.m." is not followed by a second full stop, in the text and the
+  HTML of the trial-ending email. Test: the body carries no doubled full stop for a time in the
+  morning.
