@@ -25,16 +25,16 @@ class Command(BaseCommand):
 
     Also forgets the cached catalogue, so the plans page reads Stripe again.
 
-    A customer Stripe says it does not have is deleted only once every customer has been
-    asked about, and only when Stripe lacks at most half of them. A key for another Stripe
-    account, or for another mode, gets that answer for every customer, and the row is the
-    only link between a user and their customer.
+    A customer Stripe says it does not have is deleted only once every customer has
+    been asked about, and only when Stripe lacks at most half of them. A key for
+    another Stripe account, or for another mode, gets that answer for every customer,
+    and the row is the only link between a user and their customer.
     """
 
     help = "Bring every recorded Stripe customer's subscriptions into step with Stripe."
 
     def add_arguments(self, parser: CommandParser) -> None:
-        """Add the option that limits the run to one user, and the one that allows a purge.
+        """Add the option that limits the run to one user, and the one that prunes.
 
         Args:
             parser: The parser to add the options to.
@@ -47,7 +47,10 @@ class Command(BaseCommand):
         parser.add_argument(
             "--prune",
             action="store_true",
-            help="Delete every customer Stripe says it does not have, however many there are.",
+            help=(
+                "Delete every customer Stripe says it does not have, "
+                "however many there are."
+            ),
         )
 
     def report_failure(self, customer: Customer, error: stripe.StripeError) -> None:
@@ -55,8 +58,8 @@ class Command(BaseCommand):
 
         Args:
             customer: The customer that could not be synced.
-            error: What Stripe raised. Only its type is written: its message can echo part of
-                the secret key.
+            error: What Stripe raised. Only its type is written: its message can
+                echo part of the secret key.
         """
         self.stderr.write(
             _("Could not sync customer %(id)s: %(error)s.")
@@ -72,10 +75,11 @@ class Command(BaseCommand):
 
         Raises:
             CommandError: When the named user does not exist or has no customer; when
-                Stripe could not be asked anything at all (a refused key, no connection, a
-                rate limit), which leaves every customer not yet reached as it was; when
-                Stripe lacks most of the customers, so none is deleted; or when some
-                customer could not be synced. Customers already synced stay synced.
+                Stripe could not be asked anything at all (a refused key, no
+                connection, a rate limit), which leaves every customer not yet reached
+                as it was; when Stripe lacks most of the customers, so none is deleted;
+                or when some customer could not be synced. Customers already synced
+                stay synced.
         """
         Catalogue.clear()
         customers = Customer.objects.order_by("pk")
@@ -122,11 +126,12 @@ class Command(BaseCommand):
         if missing and not options["prune"] and len(missing) * 2 > answered:
             raise CommandError(
                 _(
-                    "Stripe says it has no record of %(missing)d of %(answered)d customers, "
-                    "so none was deleted. The secret key (STRIPE_SECRET_KEY) is probably for "
-                    "another Stripe account, or for test mode on a live site. Correct it and "
-                    "run the command again, or run it with --prune if Stripe really no "
-                    "longer has them."
+                    "Stripe says it has no record of %(missing)d of %(answered)d "
+                    "customers, so none was deleted. The secret key "
+                    "(STRIPE_SECRET_KEY) is probably for another Stripe account, or "
+                    "for test mode on a live site. Correct it and run the command "
+                    "again, or run it with --prune if Stripe really no longer has "
+                    "them."
                 )
                 % {"missing": len(missing), "answered": answered}
             )

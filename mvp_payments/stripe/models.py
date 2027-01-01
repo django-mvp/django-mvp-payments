@@ -248,9 +248,9 @@ class Customer(models.Model):
         stays there with nothing bought on it, and the failure is logged by its type
         alone.
 
-        Stripe is also given the user's primary key as the customer's `user_pk` metadata, so
-        a customer can be traced back to its user from Stripe's side. Email is never used to
-        match a customer to a user (ADR 0011).
+        Stripe is also given the user's primary key as the customer's `user_pk`
+        metadata, so a customer can be traced back to its user from Stripe's side.
+        Email is never used to match a customer to a user (ADR 0011).
 
         Args:
             user: The signed-in user. Their email address, if they have one, is given to Stripe.
@@ -386,22 +386,24 @@ class Customer(models.Model):
         subscription that lacks a field the app reads is logged and left as it was, and
         the others are still written.
 
-        Stripe answers that it has no such customer both when it deleted the customer and
-        when the secret key belongs to another account or mode, and the two cannot be told
-        apart from one answer. A caller that syncs many customers passes
-        `forget_missing=False`, so that nothing is deleted until it has seen every answer.
+        Stripe answers that it has no such customer both when it deleted the customer
+        and when the secret key belongs to another account or mode, and the two cannot
+        be told apart from one answer. A caller that syncs many customers passes
+        `forget_missing=False`, so that nothing is deleted until it has seen every
+        answer.
 
         A product's name is read when its subscription is synced, so a rename at Stripe
         reaches an existing subscription the next time its customer is synced.
 
         Args:
-            forget_missing: Whether to delete the customer and its subscriptions when Stripe
-                answers that it has no such customer. When `False`, that answer changes
-                nothing. A customer Stripe reports as deleted is always forgotten.
+            forget_missing: Whether to delete the customer and its subscriptions when
+                Stripe answers that it has no such customer. When `False`, that answer
+                changes nothing. A customer Stripe reports as deleted is always
+                forgotten.
 
         Returns:
-            `False` when `forget_missing` is `False` and Stripe answered that it has no such
-            customer. `True` otherwise.
+            `False` when `forget_missing` is `False` and Stripe answered that it has
+            no such customer. `True` otherwise.
 
         Raises:
             stripe.StripeError: When Stripe could not be asked, or refused. Nothing changes.
