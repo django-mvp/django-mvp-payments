@@ -71,6 +71,8 @@ prototype, the constitution and the code already on main. Longer rationale is in
 
 ### User Story 1 - A subscriber checks what they paid, from the site's own receipt (Priority: P1)
 
+Issue: https://github.com/django-mvp/django-mvp-payments/issues/154
+
 A subscriber whose payment went through receives a receipt from the site, in the site's own
 email layout and in their own language. It says which plan they paid for, when, and what the
 invoice charged them for, line by line, with any discount and tax and the total paid, exactly as
@@ -108,6 +110,8 @@ customer the site keeps, and read the one email the project's email backend rece
 ---
 
 ### User Story 2 - A subscriber whose payment failed puts it right (Priority: P1)
+
+Issue: https://github.com/django-mvp/django-mvp-payments/issues/155
 
 A subscriber whose payment did not go through is told so by the site: which plan and amount,
 whether Stripe will try again and when, and how to put it right. While Stripe will retry, the way
@@ -147,6 +151,8 @@ and once without, and read each email.
 
 ### User Story 3 - A subscriber whose trial is ending decides whether to keep the plan (Priority: P2)
 
+Issue: https://github.com/django-mvp/django-mvp-payments/issues/156
+
 A subscriber whose trial ends in three days is told by the site when it ends, which plan it
 becomes, what the first payment will be and how often they will be charged after that. A
 subscriber with no payment method on file is asked to add one and told what Stripe will do at
@@ -185,6 +191,8 @@ each email.
 ---
 
 ### User Story 4 - A developer turns on the site's billing emails and makes them their own (Priority: P1)
+
+Issue: https://github.com/django-mvp/django-mvp-payments/issues/157
 
 A developer turns each email on with its own `MVP_PAYMENTS` setting, adds its event type to the
 webhook endpoint in Stripe, and turns off Stripe's matching customer email, following one
