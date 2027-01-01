@@ -270,9 +270,7 @@ class TestEmailSummary:
         assert "20.00 USD" in html
 
     def test_a_row_without_detail_has_no_muted_line(self, cotton_render):
-        html = cotton_render(
-            "stripe.email.summary-row", label="Paid on", value="1 Jan"
-        )
+        html = cotton_render("stripe.email.summary-row", label="Paid on", value="1 Jan")
 
         assert "mvp-email-muted" not in html
 
