@@ -569,6 +569,43 @@ class TestTheLines(ReceiptCase):
         assert str(Money(160, "usd")) in body
         assert str(Money(2160, "usd")) in body
 
+    @pytest.mark.parametrize(
+        ("behavior", "label"),
+        [("inclusive", "Includes VAT"), ("exclusive", "VAT")],
+    )
+    def test_a_tax_is_labelled_by_whether_the_subtotal_already_holds_it(
+        self, post, person, stripe, behavior, label
+    ):
+        stripe.respond(
+            "GET",
+            "/v1/tax_rates/txr_1",
+            {"id": "txr_1", "object": "tax_rate", "display_name": "VAT"},
+        )
+        invoice = invoice_payload(
+            "in_1",
+            "cus_1",
+            amount_paid=2000,
+            subtotal=2000,
+            total=2000,
+            total_taxes=[
+                {
+                    "amount": 320,
+                    "tax_behavior": behavior,
+                    "tax_rate_details": {"tax_rate": "txr_1"},
+                }
+            ],
+        )
+        stripe_has(stripe, invoice)
+
+        post(paid_invoice(invoice))
+
+        message, html = sent_receipt()
+        row = f"{label}: {Money(320, 'usd')}"
+        assert row in message.body
+        assert ("Includes VAT" in html) is (behavior == "inclusive")
+        assert ("Includes VAT" in message.body) is (behavior == "inclusive")
+        assert str(Money(2000, "usd")) in message.body
+
     def test_a_starting_balance_shows_stripes_total_beside_the_amount_paid(
         self, post, person, stripe
     ):

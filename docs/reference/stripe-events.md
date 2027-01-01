@@ -83,7 +83,8 @@ product as Stripe names it), the invoice number and the date it was paid. It lis
 invoice, across all pages, with the period it covers and its amount. A credit for unused time, the
 remaining time of a change, and a line of several seats are labelled from the product's name in the
 reader's language. Below the lines it shows the subtotal, each discount and tax (a tax by its rate's
-display name) and the total paid. When a credit balance made Stripe's total differ from the amount
+display name) and the total paid. A discount is drawn with a minus sign in front of Stripe's amount.
+A tax Stripe states as inclusive is labelled "Includes" and then its name, because the subtotal already holds it, and its amount is the one Stripe states. When a credit balance made Stripe's total differ from the amount
 paid, it shows both. Each figure is the amount Stripe states, in its own currency. The receipt links
 to the hosted invoice and, when Stripe has one, to the PDF. It greets the person by first name only
 when they have one.

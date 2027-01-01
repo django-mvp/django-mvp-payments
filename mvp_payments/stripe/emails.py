@@ -279,6 +279,26 @@ class ReceiptEmail(BillingEmail):
             }
         return name
 
+    @staticmethod
+    def tax_label(tax: Any, tax_rates: dict[str, str]) -> str:
+        """Say what one of the invoice's taxes is.
+
+        Args:
+            tax: One entry of the invoice's ``total_taxes``.
+            tax_rates: The display name of each tax rate on the invoice.
+
+        Returns:
+            The rate's display name, or "Tax" when Stripe names none. A tax Stripe
+            states as inclusive reads "Includes" and then that name, because the
+            subtotal already holds it.
+        """
+        name = tax_rates.get(
+            (tax.get("tax_rate_details") or {}).get("tax_rate") or "", _("Tax")
+        )
+        if tax.get("tax_behavior") == "inclusive":
+            return _("Includes %(tax)s") % {"tax": name}
+        return name
+
     def context(self, user: Any, data: dict[str, Any]) -> dict[str, Any]:
         """Build what the receipt's templates read.
 
@@ -307,9 +327,7 @@ class ReceiptEmail(BillingEmail):
             for item in invoice.get("total_discount_amounts") or []
         ] + [
             {
-                "label": data["tax_rates"].get(
-                    (tax.get("tax_rate_details") or {}).get("tax_rate"), _("Tax")
-                ),
+                "label": self.tax_label(tax, data["tax_rates"]),
                 "amount": Money(tax["amount"], currency),
             }
             for tax in invoice.get("total_taxes") or []

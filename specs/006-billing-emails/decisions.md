@@ -149,3 +149,10 @@ repository has no folder of its own declared for how-tos. The page is `docs/deve
 from `point-stripe-at-the-webhook.md`, rather than beside it.
 
 **ADR:** none — a placement
+
+### D6 — A discount is drawn as a deduction
+
+The receipt shows a discount as a row with a minus sign in front of Stripe's positive amount. The
+amount itself is untouched, so nothing is computed.
+
+**ADR:** none — presentation

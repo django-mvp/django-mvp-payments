@@ -614,7 +614,7 @@ undescribed.
   nothing is sent, unless the invoice bills a subscription and `amount_paid` is above zero. Its
   templates are `receipt_subject.txt`, `receipt_message.txt` and `receipt_message.html` in
   `mvp_payments/stripe/email/`. They read `plan`, `number`, `paid_at`, `lines` (each with `label`,
-  `start`, `end` and `amount`), `subtotal`, `adjustments` (each discount and tax, with `label` and
+  `start`, `end` and `amount`), `subtotal`, `adjustments` (each discount and tax, with `label`, which reads "Includes" and the name for an inclusive tax, and
   `amount`), `invoice_total` (set only when it differs from `total`), `total`, `invoice_url` and
   `pdf_url`. Every amount is a `Money` Stripe states.
 
