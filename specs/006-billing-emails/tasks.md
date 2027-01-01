@@ -81,3 +81,12 @@ not carried over. A task documents a public name where it adds it.
   linked from `point-stripe-at-the-webhook.md` and the README; the rewrites listed under "Rules
   this changes" in `spec.md` (constitution, README, `stripe-events.md`, AGENTS.md, GOALS.md);
   `CONTEXT.md` entries for billing email and emailed event; ADR 0018; the changelog fragment.
+
+## Phase 6 — User Story 3 fix: the trial's end is stated with its time (P2)
+
+### Group 6
+
+- [ ] T010 [US3] The trial-ending email gives the date and the time the trial ends in the
+  subscriber's time zone (US3 scenario 1), not the date alone, in the subject-free body of both
+  the text and the HTML. Test: a person on `Asia/Tokyo` and one on `America/Los_Angeles` with the
+  same `trial_end` get the time of day of their own zone in the context the templates read.
