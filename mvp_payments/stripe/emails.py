@@ -551,8 +551,8 @@ class TrialEndingEmail(BillingEmail):
             data: What :meth:`fetch` returned.
 
         Returns:
-            The base context with the date the trial ends in the person's time zone, the
-            plan, the plan it moves to (``None`` when it stays), whether it is
+            The base context with the date and the time of day the trial ends in the
+            person's time zone, the plan, the plan it moves to (``None`` when it stays), whether it is
             cancelling, whether a payment method is on file, what Stripe does without
             one, the first payment (``None`` when cancelling) and how often the person
             is billed.
@@ -578,6 +578,9 @@ class TrialEndingEmail(BillingEmail):
             "trial_end": trial_end,
             "trial_date": formats.date_format(
                 timezone.localtime(trial_end), "DATE_FORMAT"
+            ),
+            "trial_time": formats.time_format(
+                timezone.localtime(trial_end), "TIME_FORMAT"
             ),
             "plan": plan,
             "next_plan": next_plan if next_plan and next_plan != plan else None,

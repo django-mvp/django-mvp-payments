@@ -1,4 +1,4 @@
-{% load i18n mvp_email %}{% autoescape off %}{% email_url subscriptions_path as subscriptions_url %}{% if name %}{% blocktranslate %}Hi {{ name }}, your {{ plan }} trial ends on {{ trial_date }}.{% endblocktranslate %}{% else %}{% blocktranslate %}Your {{ plan }} trial ends on {{ trial_date }}.{% endblocktranslate %}{% endif %}{% if cancelling %} {% translate "Your subscription is set to end with it, so you won't be charged." %}{% elif next_plan %} {% blocktranslate %}Your subscription then moves to {{ next_plan }}.{% endblocktranslate %}{% endif %}
+{% load i18n mvp_email %}{% autoescape off %}{% email_url subscriptions_path as subscriptions_url %}{% if name %}{% blocktranslate %}Hi {{ name }}, your {{ plan }} trial ends on {{ trial_date }} at {{ trial_time }}.{% endblocktranslate %}{% else %}{% blocktranslate %}Your {{ plan }} trial ends on {{ trial_date }} at {{ trial_time }}.{% endblocktranslate %}{% endif %}{% if cancelling %} {% translate "Your subscription is set to end with it, so you won't be charged." %}{% elif next_plan %} {% blocktranslate %}Your subscription then moves to {{ next_plan }}.{% endblocktranslate %}{% endif %}
 
 {% if cancelling %}{% blocktranslate %}Changed your mind? You can keep {{ plan }} from your subscriptions before the trial ends.{% endblocktranslate %}
 
@@ -6,11 +6,11 @@
 
 {% translate "Manage my subscription" %}: {{ subscriptions_url }}
 
-{% blocktranslate %}Don't want to continue? Cancel before {{ trial_date }} and you won't be charged.{% endblocktranslate %}{% else %}{% blocktranslate %}There's no payment method on your account yet. Add one before {{ trial_date }} to keep {{ kept_plan }}: your first payment is {{ first_payment }}, and you'll be billed {{ frequency }} after that.{% endblocktranslate %}
+{% blocktranslate %}Don't want to continue? Cancel before {{ trial_date }} at {{ trial_time }} and you won't be charged.{% endblocktranslate %}{% else %}{% blocktranslate %}There's no payment method on your account yet. Add one before {{ trial_date }} at {{ trial_time }} to keep {{ kept_plan }}: your first payment is {{ first_payment }}, and you'll be billed {{ frequency }} after that.{% endblocktranslate %}
 
 {{ without_payment_method_words }}
 
 {% translate "Add a payment method" %}: {{ subscriptions_url }}
 
-{% blocktranslate %}Don't want to continue? Cancel before {{ trial_date }} and you won't be charged.{% endblocktranslate %}{% endif %}
+{% blocktranslate %}Don't want to continue? Cancel before {{ trial_date }} at {{ trial_time }} and you won't be charged.{% endblocktranslate %}{% endif %}
 {% endautoescape %}

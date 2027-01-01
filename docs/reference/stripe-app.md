@@ -634,8 +634,8 @@ undescribed.
   a preview of the next invoice (of the schedule when the subscription has one) and, for a schedule,
   the price of the phase that runs as the trial ends. Its templates are `trial_ending_subject.txt`,
   `trial_ending_message.txt` and `trial_ending_message.html` in `mvp_payments/stripe/email/`. They
-  read `plan`, `next_plan` (the plan a schedule moves to, or `None`), `kept_plan`, `trial_date` (the
-  day in the person's time zone), `cancelling`, `has_payment_method`, `without_payment_method` and
+  read `plan`, `next_plan` (the plan a schedule moves to, or `None`), `kept_plan`, `trial_date` and `trial_time` (the
+  day and the time of day in the person's time zone), `cancelling`, `has_payment_method`, `without_payment_method` and
   `without_payment_method_words`, `first_payment` (a `Money`, or `None` when cancelling) and
   `frequency`.
 

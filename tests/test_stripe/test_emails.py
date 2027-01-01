@@ -906,6 +906,25 @@ class TestTheTrialEndingEmail(TrialCase):
             assert "23, 2026" in text
             assert "22, 2026" not in text
 
+    @pytest.mark.parametrize(
+        ("zone", "date", "time"),
+        [
+            ("Asia/Tokyo", "23, 2026", "3 a.m."),
+            ("America/Los_Angeles", "22, 2026", "11 a.m."),
+        ],
+    )
+    def test_the_time_of_day_is_the_one_in_the_persons_time_zone(
+        self, post, person, stripe, written, zone, date, time
+    ):
+        registry.get_preferences(person).change("locale", timezone=zone)
+        person.save()
+        stripe_holds(stripe, trialing())
+
+        post(trial_will_end(trialing()))
+
+        assert date in written[0]["trial_date"]
+        assert written[0]["trial_time"] == time
+
     def test_the_plan_is_the_name_the_site_holds_once_the_event_has_synced_it(
         self, post, person, stripe, written
     ):
