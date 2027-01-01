@@ -1,8 +1,8 @@
 # Reacting to Stripe events
 
 The Stripe app sends a Django signal for every event the webhook verifies, so your project can act
-on what happens at Stripe, such as emailing a customer whose payment failed, granting something when
-a checkout completes or warning someone before a trial ends. It needs no second webhook endpoint and
+on what happens at Stripe, such as granting something when a checkout completes or telling your own
+team when a subscription ends. It needs no second webhook endpoint and
 no second signing secret.
 
 ## `stripe_event_received`
@@ -12,7 +12,9 @@ no second signing secret.
 It is sent once for each verified event, after the app has finished with it: the plan catalogue
 is cleared, or the customer synced. So a receiver reading the customer's subscriptions sees what
 Stripe holds now. It is sent for every event type Stripe delivers to the endpoint, including types
-the app itself ignores, such as `invoice.paid` or `customer.subscription.trial_will_end`.
+the app itself does not act on, such as `checkout.session.expired`. The types the billing emails
+answer, `invoice.paid`, `invoice.payment_failed` and `customer.subscription.trial_will_end`, are
+sent too, and the app acts on them only for an email the project has turned on.
 
 The sender is `stripe.Event`. A receiver is called with:
 
@@ -35,12 +37,12 @@ from .models import HandledStripeEvent
 
 
 @receiver(stripe_event_received)
-def warn_of_a_failed_payment(sender, event, customer, **kwargs):
-    if event.type != "invoice.payment_failed" or customer is None:
+def tell_the_team_of_a_cancellation(sender, event, customer, **kwargs):
+    if event.type != "customer.subscription.deleted" or customer is None:
         return
     _, created = HandledStripeEvent.objects.get_or_create(stripe_id=event.id)
     if created:
-        send_payment_failed_email.delay(customer.user_id)
+        post_to_the_teams_chat.delay(customer.user_id)
 ```
 
 Import the module from your app's `AppConfig.ready()` so the receiver is connected.
@@ -140,7 +142,9 @@ to ask Stripe is logged and tried again on its next delivery, as for the receipt
 - **Expect the same event twice, and events out of order.** Stripe delivers an event at least once.
   Check `event.id` against what you have already handled before acting.
 - **Keep it quick.** The webhook answers after every receiver has returned, and Stripe sends the
-  event again when it waits too long. Put slow work, such as sending an email, in a background job.
+  event again when it waits too long. Put slow work in a background job. That includes the app's
+  own billing emails, which are sent inside the webhook's request through your project's email
+  backend, so a project whose backend is slow uses one that queues the message.
 - **Read the records, not the event, for what is true now.** An event is a prompt. Ask `customer`
   for its subscriptions.
 - **Keep personal details out of your logs.** An event's body holds names and email addresses.
@@ -148,3 +152,5 @@ to ask Stripe is logged and tried again on its next delivery, as for the receipt
   to send. See [pointing Stripe at the webhook](../how-to/point-stripe-at-the-webhook.md).
 
 The demo has one receiver, `demo.receivers.log_failed_payment`, which logs `invoice.payment_failed`.
+Its billing emails are turned on by the three settings above, and the event types they need are in
+[how to turn on the billing emails](../how-to/turn-on-the-billing-emails.md).

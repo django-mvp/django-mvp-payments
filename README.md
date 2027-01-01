@@ -97,7 +97,9 @@ included. Both includes are needed: the plans page's checkout form posts to the 
 Those two lines are the only wiring. From there, every backend you have installed contributes its own
 section of the Account Center's navigation and its own card to the Account Center's overview, and a
 backend you have not installed contributes nothing. There is no settings block, no flag to turn on
-and no registry to populate — what is in `INSTALLED_APPS` decides what exists.
+and no registry to populate for the pages — what is in `INSTALLED_APPS` decides what exists. The
+Stripe app's billing emails are the exception: each is turned on by its own setting and is off by
+default. See [how to turn on the billing emails](https://github.com/django-mvp/django-mvp-payments/blob/main/docs/how-to/turn-on-the-billing-emails.md).
 
 ### The Stripe app
 
@@ -123,6 +125,10 @@ has the steps, [how to point Stripe at the webhook](https://github.com/django-mv
 the rest of the setup, and the
 [Stripe app reference](https://github.com/django-mvp/django-mvp-payments/blob/main/docs/reference/stripe-app.md)
 the settings, the records and the webhook.
+
+To send a receipt, a failed-payment notice and a trial-ending reminder from the site instead of
+Stripe, see
+[how to turn on the billing emails](https://github.com/django-mvp/django-mvp-payments/blob/main/docs/how-to/turn-on-the-billing-emails.md).
 
 If your project uses [django-mvp-compliance](https://github.com/django-mvp/django-mvp-compliance)
 to give people a copy of their data and let them delete their account, add the Stripe app's
@@ -192,7 +198,9 @@ some components need, the Python that puts a page at a URL and an entry in a men
 Stripe, `mvp_payments.stripe`.
 
 The pages look like the rest of your django-mvp site, because they are drawn with the same daisyUI
-classes and follow the same theme. They show a person where they stand. Anything that changes
+classes and follow the same theme. They show a person where they stand. For each email a project
+turns on, the Stripe app also tells a person by email what Stripe reported about their billing, in
+the site's layout and language, and still decides nothing. Anything that changes
 what they pay, such as choosing a plan, switching, cancelling or updating a card, is handed to the
 provider's own hosted pages, which already do it well.
 
@@ -272,7 +280,7 @@ To have the demo record subscriptions made in the sandbox, forward Stripe's webh
 
 ```bash
 stripe listen --forward-to localhost:8020/account/billing/stripe/webhook/ \
-  --events checkout.session.completed,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,customer.subscription.paused,customer.subscription.resumed,customer.deleted,product.created,product.updated,product.deleted,price.created,price.updated,price.deleted
+  --events checkout.session.completed,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,customer.subscription.paused,customer.subscription.resumed,customer.deleted,product.created,product.updated,product.deleted,price.created,price.updated,price.deleted,invoice.paid,invoice.payment_failed,customer.subscription.trial_will_end
 ```
 
 It prints a `whsec_...` signing secret. Put it in `demo/.env` as `STRIPE_TEST_WEBHOOK_SECRET` and

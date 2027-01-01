@@ -1,0 +1,4 @@
+### Added
+
+- The Stripe app can send a person three billing emails itself, in the site's layout and language, through the project's email backend: a receipt when an invoice is paid, a notice when a payment fails and a reminder before a trial ends. Each is turned on by its own setting, `STRIPE_EMAIL_RECEIPT`, `STRIPE_EMAIL_PAYMENT_FAILED` and `STRIPE_EMAIL_TRIAL_ENDING`, and is off by default, so a project that still uses Stripe's emails sends no second one. Add `invoice.paid`, `invoice.payment_failed` and `customer.subscription.trial_will_end` to the webhook endpoint for the ones you turn on. A project can replace any email's subject, text or HTML template and the two row components they share. Read "How to turn on the billing emails".
+- A small table of emailed events, made by a new migration, so that an event Stripe delivers more than once sends its email once. Run `manage.py migrate`.

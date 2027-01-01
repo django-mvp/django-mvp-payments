@@ -105,6 +105,21 @@ running prose it still says too little to be useful on its own, so name the spec
 billing portal, the subscription, the provider's invoices.
 _Avoid_: using it for a page, a record or an amount.
 
+**Billing email**:
+One of the three emails the Stripe app sends a person about their billing: a receipt when an
+invoice is paid, a notice when a payment fails, and a reminder before a trial ends. Each is sent
+from one verified Stripe event, in the site's layout and language, through the host project's email
+backend, and each is turned on by its own setting, off by default. It states what Stripe holds when
+it is written, and every amount is one Stripe states.
+_Avoid_: notification (it suggests something shown on the site), receipt (that is only one of the
+three).
+
+**Emailed event**:
+The note that a Stripe event's email was sent, kept only so that an event Stripe delivers again
+sends nothing twice. It holds the event's identifier and the time, and no detail of the event, the
+person or the email.
+_Avoid_: email log, sent mail.
+
 **Host project**:
 The Django project that installs this package. It owns the theme, the base template, the URLs,
 who is allowed to see what, and how a provider's script reaches the browser.
