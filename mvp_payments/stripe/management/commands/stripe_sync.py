@@ -50,6 +50,19 @@ class Command(BaseCommand):
             help="Delete every customer Stripe says it does not have, however many there are.",
         )
 
+    def report_failure(self, customer: Customer, error: stripe.StripeError) -> None:
+        """Say on standard error which customer could not be synced, and why.
+
+        Args:
+            customer: The customer that could not be synced.
+            error: What Stripe raised. Only its type is written: its message can echo part of
+                the secret key.
+        """
+        self.stderr.write(
+            _("Could not sync customer %(id)s: %(error)s.")
+            % {"id": customer.stripe_id, "error": type(error).__name__}
+        )
+
     def handle(self, *args: Any, **options: Any) -> None:
         """Sync each customer in turn, then delete the ones Stripe does not have.
 
@@ -103,10 +116,7 @@ class Command(BaseCommand):
                 ) from error
             except stripe.StripeError as error:
                 failed += 1
-                self.stderr.write(
-                    _("Could not sync customer %(id)s: %(error)s.")
-                    % {"id": customer.stripe_id, "error": type(error).__name__}
-                )
+                self.report_failure(customer, error)
 
         answered = synced + len(missing)
         if missing and not options["prune"] and len(missing) * 2 > answered:
@@ -127,10 +137,7 @@ class Command(BaseCommand):
                 customer.sync()
             except stripe.StripeError as error:
                 failed += 1
-                self.stderr.write(
-                    _("Could not sync customer %(id)s: %(error)s.")
-                    % {"id": customer.stripe_id, "error": type(error).__name__}
-                )
+                self.report_failure(customer, error)
             else:
                 removed += 1
 
