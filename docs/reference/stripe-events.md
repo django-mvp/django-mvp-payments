@@ -109,6 +109,32 @@ Both links are absolute, and the subscriptions page's is built on the current `S
 at most one email, and a failure to ask Stripe is logged and tried again on its next delivery, as for
 the receipt.
 
+### The trial-ending email
+
+With `STRIPE_EMAIL_TRIAL_ENDING` set to `True`, the app emails the account's address when Stripe
+reports `customer.subscription.trial_will_end`. The app syncs the customer first, so the plan's name
+is current, then retrieves the subscription from Stripe and sends nothing unless its status is
+`trialing`.
+
+The email gives the day the trial ends in the person's time zone, the plan, the first payment and
+how often they are billed after it. The first payment is the `amount_due` of Stripe's preview of the
+next invoice, stated as Stripe states it. When a subscription schedule moves the subscription to
+another plan as the trial ends, the email names that plan and states its billing frequency, and the
+preview is asked of the schedule. It has three variants:
+
+- **A payment method is on file**, on the subscription or as the customer's default. The email says
+  the first payment is taken that day, links to the user subscriptions page and says to cancel
+  before the trial ends to avoid it.
+- **No payment method is on file.** The email asks the person to add one through the user
+  subscriptions page and says what Stripe does when the trial ends without one, from the
+  subscription's `trial_settings.end_behavior.missing_payment_method`: `cancel`, `pause` or
+  `create_invoice` (the last when Stripe states none).
+- **The subscription is set to end** with the period or at or before the trial's end. The email says
+  it ends with the trial and that nothing is charged. It states no payment and asks for no preview.
+
+The link is absolute, built on the current `Site`. One event sends at most one email, and a failure
+to ask Stripe is logged and tried again on its next delivery, as for the receipt.
+
 ## Rules for a receiver
 
 - **Expect the same event twice, and events out of order.** Stripe delivers an event at least once.

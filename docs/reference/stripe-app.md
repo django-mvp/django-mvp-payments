@@ -627,12 +627,24 @@ undescribed.
   `None` when it will not) and `invoice_url`, and lay out the links in the order the variant calls
   for. Every amount is a `Money` Stripe states.
 
+`mvp_payments.stripe.emails.TrialEndingEmail`
+: The trial-ending email, sent for `customer.subscription.trial_will_end` when
+  `STRIPE_EMAIL_TRIAL_ENDING` is `True`. `fetch()` retrieves the subscription and returns `None`, so
+  nothing is sent, unless its status is `trialing`. Unless it is cancelling, it also asks Stripe for
+  a preview of the next invoice (of the schedule when the subscription has one) and, for a schedule,
+  the price of the phase that runs as the trial ends. Its templates are `trial_ending_subject.txt`,
+  `trial_ending_message.txt` and `trial_ending_message.html` in `mvp_payments/stripe/email/`. They
+  read `plan`, `next_plan` (the plan a schedule moves to, or `None`), `kept_plan`, `trial_date` (the
+  day in the person's time zone), `cancelling`, `has_payment_method`, `without_payment_method` and
+  `without_payment_method_words`, `first_payment` (a `Money`, or `None` when cancelling) and
+  `frequency`.
+
 `mvp_payments.stripe.catalogue.Catalogue.product_names(stripe_client, product_ids)`
 : Names products from the cached catalogue, asking Stripe only for one the cache does not hold.
   Returns each product's identifier and name.
 
 `mvp_payments.stripe.emails.EMAILS`
-: The email each Stripe event type sends, by event type. It holds `ReceiptEmail` for `invoice.paid` and `PaymentFailedEmail` for `invoice.payment_failed`.
+: The email each Stripe event type sends, by event type. It holds `ReceiptEmail` for `invoice.paid`, `PaymentFailedEmail` for `invoice.payment_failed` and `TrialEndingEmail` for `customer.subscription.trial_will_end`.
 
 `mvp_payments.stripe.emails.send_for_event(sender, event, customer, **kwargs)`
 : The receiver of `stripe_event_received` that sends the email an event's type calls for, when its
