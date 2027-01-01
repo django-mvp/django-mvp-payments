@@ -27,10 +27,13 @@ from tests.factories import (
     UserFactory,
 )
 from tests.stripe_fake import (
+    customer_payload,
     event_payload,
     invoice_line_payload,
     invoice_payload,
+    price_payload,
     product_payload,
+    subscription_payload,
 )
 
 pytestmark = pytest.mark.django_db
@@ -783,5 +786,342 @@ class TestWhenNoFailedPaymentEmailIsSent(FailedPaymentCase):
         stripe_has(stripe, invoice)
 
         post(failed_invoice(invoice))
+
+        assert mail.outbox == []
+
+
+# 18:00 UTC on 22 September 2026, which is already the 23rd in Tokyo.
+TRIAL_END = 1_790_100_000
+
+
+class TrialCase:
+    """Tests of the real trial-ending email, which replace the throwaway email."""
+
+    @pytest.fixture(autouse=True)
+    def probe_email(self, settings):
+        settings.MVP_PAYMENTS = {
+            **settings.MVP_PAYMENTS,
+            "STRIPE_EMAIL_TRIAL_ENDING": True,
+        }
+
+    @pytest.fixture
+    def written(self, monkeypatch):
+        """The context of every trial email rendered."""
+        contexts = []
+        render = emails.TrialEndingEmail.render
+
+        def spy(self, context):
+            contexts.append(context)
+            return render(self, context)
+
+        monkeypatch.setattr(emails.TrialEndingEmail, "render", spy)
+        return contexts
+
+
+def trialing(**changes):
+    return subscription_payload(
+        "sub_1",
+        "cus_1",
+        **{
+            "status": "trialing",
+            "trial_end": TRIAL_END,
+            "default_payment_method": "pm_1",
+            **changes,
+        },
+    )
+
+
+def trial_will_end(subscription, stripe_id="evt_1"):
+    return event_payload(
+        "customer.subscription.trial_will_end", subscription, stripe_id=stripe_id
+    )
+
+
+def stripe_holds(stripe, subscription, *, amount_due=2500, currency="usd", **customer):
+    """Let the fake answer for the webhook's sync, the email's fetch and the preview."""
+    stripe.respond("GET", "/v1/customers/cus_1", customer_payload("cus_1", **customer))
+    stripe.respond_with_list("/v1/subscriptions", [subscription])
+    stripe.respond("GET", f"/v1/subscriptions/{subscription['id']}", subscription)
+    stripe.respond(
+        "POST",
+        "/v1/invoices/create_preview",
+        {
+            "id": "upcoming_in_1",
+            "object": "invoice",
+            "amount_due": amount_due,
+            "currency": currency,
+        },
+    )
+
+
+def previews(stripe):
+    return [
+        params
+        for method, path, params in stripe.requests
+        if path.endswith("/create_preview")
+    ]
+
+
+class TestTheTrialEndingEmail(TrialCase):
+    def test_with_a_card_on_file_it_states_the_date_the_plan_and_the_first_payment(
+        self, post, person, stripe, written
+    ):
+        StripeSubscriptionFactory(
+            customer=person.stripe_customer,
+            stripe_id="sub_1",
+            product_name="Team plan",
+        )
+        stripe_holds(stripe, trialing())
+
+        response = post(trial_will_end(trialing()))
+
+        assert response.status_code == 200
+        message, html = sent_receipt()
+        assert message.to == [ADDRESS]
+        (context,) = written
+        assert context["plan"] == "Team"
+        assert context["has_payment_method"] is True
+        assert context["cancelling"] is False
+        assert context["first_payment"] == Money(2500, "usd")
+        assert context["frequency"] == "every month"
+        assert context["next_plan"] is None
+        for text in (message.subject, message.body, html):
+            assert "2026" in text
+        for text in (message.body, html):
+            assert str(Money(2500, "usd")) in text
+            assert "every month" in text
+        assert previews(stripe) == [{"subscription": ["sub_1"]}]
+
+    def test_the_date_is_the_day_it_is_in_the_persons_time_zone(
+        self, post, person, stripe
+    ):
+        registry.get_preferences(person).change("locale", timezone="Asia/Tokyo")
+        person.save()
+        stripe_holds(stripe, trialing())
+
+        post(trial_will_end(trialing()))
+
+        message, html = sent_receipt()
+        for text in (message.subject, message.body, html):
+            assert "23, 2026" in text
+            assert "22, 2026" not in text
+
+    def test_the_plan_is_the_name_the_site_holds_once_the_event_has_synced_it(
+        self, post, person, stripe, written
+    ):
+        StripeSubscriptionFactory(
+            customer=person.stripe_customer,
+            stripe_id="sub_1",
+            product_name="Old name",
+        )
+        stripe.respond("GET", "/v1/products/prod_1", product_payload("prod_1", "Team"))
+        stripe_holds(stripe, trialing())
+
+        post(trial_will_end(trialing()))
+
+        assert written[0]["plan"] == "Team"
+
+    def test_a_card_on_the_customer_counts_as_a_payment_method(
+        self, post, person, stripe, written
+    ):
+        subscription = trialing(default_payment_method=None)
+        stripe_holds(
+            stripe,
+            subscription,
+            invoice_settings={"default_payment_method": "pm_9"},
+        )
+
+        post(trial_will_end(subscription))
+
+        assert written[0]["has_payment_method"] is True
+
+    def test_a_schedule_moving_the_plan_names_the_new_plan_and_its_frequency(
+        self, post, person, stripe, written
+    ):
+        subscription = trialing(schedule="sched_1")
+        stripe_holds(stripe, subscription, amount_due=24000)
+        stripe.respond(
+            "GET",
+            "/v1/subscription_schedules/sched_1",
+            {
+                "id": "sched_1",
+                "object": "subscription_schedule",
+                "phases": [
+                    {
+                        "start_date": TRIAL_END - 1000,
+                        "end_date": TRIAL_END,
+                        "items": [{"price": "price_1", "quantity": 1}],
+                    },
+                    {
+                        "start_date": TRIAL_END,
+                        "end_date": None,
+                        "items": [{"price": "price_2", "quantity": 1}],
+                    },
+                ],
+            },
+        )
+        stripe.respond(
+            "GET",
+            "/v1/prices/price_2",
+            price_payload(
+                "price_2",
+                product_payload("prod_2", "Business"),
+                unit_amount=24000,
+                interval="year",
+            ),
+        )
+        stripe.respond(
+            "GET", "/v1/products/prod_2", product_payload("prod_2", "Business")
+        )
+
+        post(trial_will_end(subscription))
+
+        message, html = sent_receipt()
+        (context,) = written
+        assert context["plan"] == "Team"
+        assert context["next_plan"] == "Business"
+        assert context["frequency"] == "every year"
+        assert context["first_payment"] == Money(24000, "usd")
+        for text in (message.body, html):
+            assert "Business" in text
+            assert str(Money(24000, "usd")) in text
+        assert previews(stripe) == [{"schedule": ["sched_1"]}]
+
+    @pytest.mark.parametrize(
+        ("behaviour", "expected"),
+        [
+            ("cancel", "cancel"),
+            ("pause", "pause"),
+            ("create_invoice", "create_invoice"),
+        ],
+    )
+    def test_without_a_payment_method_it_asks_for_one_and_says_what_stripe_does(
+        self, post, person, stripe, written, behaviour, expected
+    ):
+        subscription = trialing(
+            default_payment_method=None,
+            trial_settings={"end_behavior": {"missing_payment_method": behaviour}},
+        )
+        stripe_holds(
+            stripe, subscription, invoice_settings={"default_payment_method": None}
+        )
+
+        post(trial_will_end(subscription))
+
+        message, html = sent_receipt()
+        (context,) = written
+        assert context["has_payment_method"] is False
+        assert context["without_payment_method"] == expected
+        for text in (message.body, html):
+            assert subscriptions_address() in text
+        assert context["first_payment"] == Money(2500, "usd")
+
+    def test_the_three_behaviours_are_worded_differently(self, post, person, stripe):
+        bodies = set()
+        for number, behaviour in enumerate(["cancel", "pause", "create_invoice"]):
+            subscription = trialing(
+                default_payment_method=None,
+                trial_settings={"end_behavior": {"missing_payment_method": behaviour}},
+            )
+            stripe_holds(
+                stripe, subscription, invoice_settings={"default_payment_method": None}
+            )
+            post(trial_will_end(subscription, f"evt_{number}"))
+            bodies.add(mail.outbox[-1].body)
+
+        assert len(bodies) == 3
+
+    def test_no_stated_behaviour_is_treated_as_an_invoice_being_sent(
+        self, post, person, stripe, written
+    ):
+        subscription = trialing(default_payment_method=None)
+        subscription["trial_settings"] = {}
+        stripe_holds(
+            stripe, subscription, invoice_settings={"default_payment_method": None}
+        )
+
+        post(trial_will_end(subscription))
+
+        assert written[0]["without_payment_method"] == "create_invoice"
+
+    @pytest.mark.parametrize(
+        "changes",
+        [{"cancel_at_period_end": True}, {"cancel_at": TRIAL_END - 10}],
+        ids=["at period end", "at or before the trial's end"],
+    )
+    def test_a_cancelling_subscription_says_it_ends_with_no_payment_and_asks_no_preview(
+        self, post, person, stripe, written, changes
+    ):
+        subscription = trialing(**changes)
+        stripe_holds(stripe, subscription)
+
+        post(trial_will_end(subscription))
+
+        message, html = sent_receipt()
+        (context,) = written
+        assert context["cancelling"] is True
+        assert context["first_payment"] is None
+        assert previews(stripe) == []
+        for text in (message.body, html):
+            assert str(Money(2500, "usd")) not in text
+            assert subscriptions_address() in text
+
+    def test_a_zero_decimal_currency_is_stated_as_stripe_states_it(
+        self, post, person, stripe
+    ):
+        subscription = trialing(currency="jpy", amount=2000)
+        stripe_holds(stripe, subscription, amount_due=2000, currency="jpy")
+
+        post(trial_will_end(subscription))
+
+        message, html = sent_receipt()
+        for text in (message.body, html):
+            assert str(Money(2000, "jpy")) in text
+
+    def test_without_a_first_name_there_is_no_greeting(self, post, person, stripe):
+        person.first_name = ""
+        person.save()
+        stripe_holds(stripe, trialing())
+
+        post(trial_will_end(trialing()))
+
+        message, _ = sent_receipt()
+        assert "Hi " not in message.body
+
+
+class TestWhenNoTrialEndingEmailIsSent(TrialCase):
+    @pytest.mark.parametrize(
+        "status", ["active", "canceled", "past_due", "paused", "incomplete"]
+    )
+    def test_a_subscription_no_longer_trialing_sends_nothing(
+        self, post, person, stripe, caplog, status
+    ):
+        stripe_holds(stripe, trialing(status=status))
+
+        response = post(trial_will_end(trialing()))
+
+        assert response.status_code == 200
+        assert mail.outbox == []
+        assert previews(stripe) == []
+        assert emails_log_errors(caplog) == []
+
+    def test_the_same_event_twice_sends_one_email(self, post, person, stripe):
+        stripe_holds(stripe, trialing())
+
+        post(trial_will_end(trialing()))
+        post(trial_will_end(trialing()))
+
+        assert len(mail.outbox) == 1
+
+    def test_nothing_is_sent_while_the_setting_is_off(
+        self, post, person, stripe, settings
+    ):
+        settings.MVP_PAYMENTS = {
+            **settings.MVP_PAYMENTS,
+            "STRIPE_EMAIL_TRIAL_ENDING": False,
+        }
+        stripe_holds(stripe, trialing())
+
+        post(trial_will_end(trialing()))
 
         assert mail.outbox == []

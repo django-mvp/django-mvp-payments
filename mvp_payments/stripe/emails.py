@@ -13,19 +13,21 @@ Nothing here changes a record, and every figure in an email is one Stripe states
 from __future__ import annotations
 
 import logging
-from typing import Any
+from collections.abc import Callable
+from datetime import datetime
+from typing import Any, ClassVar, cast
 
 import stripe
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.urls import reverse
-from django.utils import timezone, translation
+from django.utils import formats, timezone, translation
 from django.utils.translation import gettext as _
 from mvp.preferences import registry
 
 from mvp_payments.contributions import APP_NAMESPACE
-from mvp_payments.money import Money
+from mvp_payments.money import Money, frequency_words
 
 from . import conf
 from .catalogue import Catalogue
@@ -395,9 +397,218 @@ class PaymentFailedEmail(BillingEmail):
         }
 
 
+class TrialEndingEmail(BillingEmail):
+    """The email for a subscription whose trial Stripe reports is about to end.
+
+    It states when the trial ends, the plan the person then pays for, the first payment
+    as Stripe's preview of the next invoice states it, and how often they are billed. A
+    schedule that moves the plan at the trial's end names the plan it moves to. With no
+    payment method it asks for one and says what Stripe does at the trial's end. A
+    subscription that is set to end with the trial gets no first payment and no preview.
+    """
+
+    event_type = "customer.subscription.trial_will_end"
+    setting = "STRIPE_EMAIL_TRIAL_ENDING"
+    prefix = "trial_ending"
+
+    #: What Stripe does at the trial's end with no payment method, for each setting.
+    WITHOUT_PAYMENT_METHOD: ClassVar[dict[str, Callable[[], str]]] = {
+        "cancel": lambda: _(
+            "Without one, your subscription is cancelled when the trial ends."
+        ),
+        "pause": lambda: _(
+            "Without one, your subscription is paused when the trial ends, until you add one."
+        ),
+        "create_invoice": lambda: _(
+            "Without one, we'll send you the first invoice to pay."
+        ),
+    }
+
+    def fetch(self) -> dict[str, Any] | None:
+        """Retrieve the subscription, and what follows the trial.
+
+        Returns:
+            The subscription, whether it is cancelling, whether a payment method is on
+            file, the name of each product on it and the plan after the trial, the
+            preview of the first invoice and the schedule's next plan, or ``None`` unless
+            the subscription is still trialing.
+        """
+        stripe_client = client()
+        subscription = stripe_client.v1.subscriptions.retrieve(
+            self.event.data.object["id"]
+        ).to_dict()
+        if subscription["status"] != "trialing":
+            return None
+        trial_end = subscription["trial_end"]
+        cancel_at = subscription.get("cancel_at")
+        cancelling = bool(
+            subscription.get("cancel_at_period_end")
+            or (cancel_at is not None and cancel_at <= trial_end)
+        )
+        price = subscription["items"]["data"][0]["price"]
+        product_ids = {price["product"]}
+        next_price = price
+        preview = None
+        if not cancelling:
+            schedule_id = subscription.get("schedule")
+            if schedule_id:
+                next_price = self.price_after(
+                    stripe_client, schedule_id, trial_end, price
+                )
+                product_ids.add(self.product_id(next_price))
+                params: dict[str, Any] = {"schedule": schedule_id}
+            else:
+                params = {"subscription": subscription["id"]}
+            preview = stripe_client.v1.invoices.create_preview(
+                params=cast("stripe.params.InvoiceCreatePreviewParams", params)
+            ).to_dict()
+        return {
+            "subscription": subscription,
+            "cancelling": cancelling,
+            "has_payment_method": self.has_payment_method(stripe_client, subscription),
+            "price": price,
+            "next_price": next_price,
+            "preview": preview,
+            "products": Catalogue.product_names(stripe_client, product_ids),
+        }
+
+    @staticmethod
+    def product_id(price: Any) -> str:
+        """Find the product a price is for, whether or not Stripe expanded it.
+
+        Args:
+            price: A price as Stripe states it.
+
+        Returns:
+            The product's identifier.
+        """
+        product = price["product"]
+        return product if isinstance(product, str) else product["id"]
+
+    def price_after(
+        self,
+        stripe_client: stripe.StripeClient,
+        schedule_id: str,
+        trial_end: int,
+        current: Any,
+    ) -> Any:
+        """Find the price the schedule moves the subscription to when the trial ends.
+
+        Args:
+            stripe_client: The client to ask Stripe with.
+            schedule_id: The schedule that manages the subscription.
+            trial_end: When the trial ends, in epoch seconds.
+            current: The subscription's current price.
+
+        Returns:
+            The price of the first item of the phase that runs at the trial's end, or the
+            current price when the schedule has no such phase.
+        """
+        schedule = stripe_client.v1.subscription_schedules.retrieve(schedule_id)
+        for phase in schedule.to_dict().get("phases") or []:
+            end = phase.get("end_date")
+            if end is None or end > trial_end:
+                item = phase["items"][0]["price"]
+                if not isinstance(item, str):
+                    return item
+                return stripe_client.v1.prices.retrieve(item).to_dict()
+        return current
+
+    @staticmethod
+    def has_payment_method(
+        stripe_client: stripe.StripeClient, subscription: dict[str, Any]
+    ) -> bool:
+        """Say whether something is on file to take the first payment from.
+
+        The customer is asked for only when the subscription names none.
+
+        Args:
+            stripe_client: The client to ask Stripe with.
+            subscription: The subscription as Stripe states it.
+
+        Returns:
+            ``True`` when the subscription or its customer names a payment method or a
+            source.
+        """
+        if subscription.get("default_payment_method") or subscription.get(
+            "default_source"
+        ):
+            return True
+        customer = stripe_client.v1.customers.retrieve(
+            subscription["customer"]
+        ).to_dict()
+        settings_ = customer.get("invoice_settings") or {}
+        return bool(
+            settings_.get("default_payment_method") or customer.get("default_source")
+        )
+
+    def context(self, user: Any, data: dict[str, Any]) -> dict[str, Any]:
+        """Build what the trial email's templates read.
+
+        Args:
+            user: The person the email is for.
+            data: What :meth:`fetch` returned.
+
+        Returns:
+            The base context with the date the trial ends in the person's time zone, the
+            plan, the plan it moves to (``None`` when it stays), whether it is cancelling,
+            whether a payment method is on file, what Stripe does without one, the first
+            payment (``None`` when cancelling) and how often the person is billed.
+        """
+        subscription = data["subscription"]
+        trial_end = cast("datetime", from_epoch(subscription["trial_end"]))
+        plan = self.plan_name(
+            subscription["id"],
+            [self.line_for(data["price"])],
+            data["products"],
+        )
+        next_plan = data["products"].get(self.product_id(data["next_price"]), "")
+        recurring = data["next_price"].get("recurring") or {}
+        preview = data["preview"]
+        end_behavior = (subscription.get("trial_settings") or {}).get("end_behavior")
+        behaviour = (end_behavior or {}).get(
+            "missing_payment_method"
+        ) or "create_invoice"
+        if behaviour not in self.WITHOUT_PAYMENT_METHOD:
+            behaviour = "create_invoice"
+        return {
+            **super().context(user, data),
+            "trial_end": trial_end,
+            "trial_date": formats.date_format(
+                timezone.localtime(trial_end), "DATE_FORMAT"
+            ),
+            "plan": plan,
+            "next_plan": next_plan if next_plan and next_plan != plan else None,
+            "kept_plan": next_plan or plan,
+            "cancelling": data["cancelling"],
+            "has_payment_method": data["has_payment_method"],
+            "without_payment_method": behaviour,
+            "without_payment_method_words": self.WITHOUT_PAYMENT_METHOD[behaviour](),
+            "first_payment": Money(preview["amount_due"], preview["currency"])
+            if preview
+            else None,
+            "frequency": frequency_words(
+                recurring.get("interval", ""), recurring.get("interval_count", 1)
+            ),
+        }
+
+    @classmethod
+    def line_for(cls, price: Any) -> dict[str, Any]:
+        """Shape a price like the invoice line :meth:`plan_name` reads.
+
+        Args:
+            price: A price as Stripe states it.
+
+        Returns:
+            A line that names the price's product.
+        """
+        return {"pricing": {"price_details": {"product": cls.product_id(price)}}}
+
+
 #: The email each event type sends. Each email adds itself here.
 EMAILS: dict[str, type[BillingEmail]] = {
-    email.event_type: email for email in (ReceiptEmail, PaymentFailedEmail)
+    email.event_type: email
+    for email in (ReceiptEmail, PaymentFailedEmail, TrialEndingEmail)
 }
 
 
