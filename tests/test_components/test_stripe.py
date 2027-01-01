@@ -261,12 +261,12 @@ class TestEmailSummary:
         html = cotton_render(
             "stripe.email.summary-row",
             label="Premium",
-            detail="1 Jan – 31 Jan",
+            detail="1 Jan to 31 Jan",
             value="20.00 USD",
         )
 
         assert "Premium" in html
-        assert "1 Jan – 31 Jan" in html
+        assert "1 Jan to 31 Jan" in html
         assert "20.00 USD" in html
 
     def test_a_row_without_detail_has_no_muted_line(self, cotton_render):

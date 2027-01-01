@@ -165,9 +165,9 @@ class ReceiptEmail(BillingEmail):
         """Retrieve the invoice with every one of its lines.
 
         Returns:
-            The invoice, its lines, the name of each product on them and the name of each
-            tax rate on it, or ``None`` when the invoice bills no subscription or nothing
-            was paid.
+            The invoice, its lines, the name of each product on them and the name of
+            each tax rate on it, or ``None`` when the invoice bills no subscription or
+            nothing was paid.
         """
         stripe_client = client()
         invoice = stripe_client.v1.invoices.retrieve(
