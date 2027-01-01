@@ -70,7 +70,7 @@ class TestStripeSyncCommand:
             "GET", "/v1/customers/cus_gone", "resource_missing"
         )
 
-        run()
+        run("--prune")
 
         assert not Customer.objects.filter(pk=customer.pk).exists()
         assert not Subscription.objects.exists()
@@ -148,9 +148,151 @@ class TestStripeSyncCommand:
 
         # Stripe comes back: running it again finishes the rest.
         stripe_fake.respond_with_error("GET", "/v1/customers/cus_2", "resource_missing")
-        run()
+        run("--prune")
         assert list(Customer.objects.values_list("stripe_id", flat=True)) == ["cus_1"]
         assert Subscription.objects.filter(stripe_id="sub_1").exists()
+
+
+def recorded_with_subscriptions(*stripe_ids):
+    for stripe_id in stripe_ids:
+        customer = StripeCustomerFactory(stripe_id=stripe_id)
+        StripeSubscriptionFactory(customer=customer, status="active")
+
+
+def every_customer_missing(fake, *stripe_ids):
+    for stripe_id in stripe_ids:
+        fake.respond_with_error("GET", f"/v1/customers/{stripe_id}", "resource_missing")
+
+
+@pytest.mark.django_db
+class TestStripeSyncWithAKeyForAnotherAccount:
+    def test_it_deletes_nothing_when_stripe_has_none_of_the_customers(
+        self, stripe_fake
+    ):
+        recorded_with_subscriptions("cus_1", "cus_2", "cus_3")
+        every_customer_missing(stripe_fake, "cus_1", "cus_2", "cus_3")
+
+        with pytest.raises(CommandError, match="STRIPE_SECRET_KEY"):
+            run()
+
+        assert Customer.objects.count() == 3
+        assert Subscription.objects.count() == 3
+
+    def test_it_deletes_nothing_when_stripe_lacks_more_than_half_of_them(
+        self, stripe_fake
+    ):
+        recorded_with_subscriptions("cus_1", "cus_2", "cus_3")
+        stripe_holds(stripe_fake, "cus_1")
+        every_customer_missing(stripe_fake, "cus_2", "cus_3")
+
+        with pytest.raises(CommandError):
+            run()
+
+        assert Customer.objects.count() == 3
+
+    def test_it_still_syncs_the_customers_stripe_does_hold_when_it_refuses(
+        self, stripe_fake
+    ):
+        recorded_with_subscriptions("cus_1", "cus_2", "cus_3")
+        stripe_holds(
+            stripe_fake, "cus_1", subscription_payload("sub_1", "cus_1", status="canceled")
+        )
+        every_customer_missing(stripe_fake, "cus_2", "cus_3")
+
+        with pytest.raises(CommandError):
+            run()
+
+        assert (
+            Subscription.objects.get(customer__stripe_id="cus_1").status == "canceled"
+        )
+
+    def test_prune_deletes_them_all_with_their_subscriptions(self, stripe_fake):
+        recorded_with_subscriptions("cus_1", "cus_2", "cus_3")
+        every_customer_missing(stripe_fake, "cus_1", "cus_2", "cus_3")
+
+        out = run("--prune")
+
+        assert Customer.objects.count() == 0
+        assert Subscription.objects.count() == 0
+        assert "3" in out
+
+    def test_it_deletes_the_few_stripe_lacks_and_says_how_many_it_removed(
+        self, stripe_fake
+    ):
+        recorded_with_subscriptions("cus_1", "cus_2", "cus_3")
+        stripe_holds(stripe_fake, "cus_1")
+        stripe_holds(stripe_fake, "cus_2")
+        every_customer_missing(stripe_fake, "cus_3")
+
+        out = run()
+
+        assert list(
+            Customer.objects.order_by("pk").values_list("stripe_id", flat=True)
+        ) == ["cus_1", "cus_2"]
+        assert "Removed 1 customer" in out
+
+    def test_a_customer_stripe_reports_deleted_is_removed_without_prune(
+        self, stripe_fake
+    ):
+        recorded_with_subscriptions("cus_1")
+        stripe_fake.respond(
+            "GET", "/v1/customers/cus_1", customer_payload("cus_1", deleted=True)
+        )
+
+        run()
+
+        assert Customer.objects.count() == 0
+
+
+@pytest.mark.django_db
+class TestStripeSyncPastACustomerItCannotSync:
+    def test_it_carries_on_past_a_customer_that_fails_and_reports_it(
+        self, stripe_fake
+    ):
+        recorded_with_subscriptions("cus_1", "cus_2")
+        stripe_fake.respond(
+            "GET",
+            "/v1/customers/cus_1",
+            {"error": {"type": "invalid_request_error", "message": "no permission"}},
+            status=403,
+        )
+        stripe_holds(
+            stripe_fake, "cus_2", subscription_payload("sub_2", "cus_2", status="canceled")
+        )
+        out, err = StringIO(), StringIO()
+
+        with pytest.raises(CommandError, match=r"1 synced, 1 failed"):
+            call_command("stripe_sync", stdout=out, stderr=err)
+
+        assert (
+            Subscription.objects.get(customer__stripe_id="cus_2").status == "canceled"
+        )
+        assert "cus_1" in err.getvalue()
+        assert "PermissionError" in err.getvalue()
+        assert "no permission" not in err.getvalue()
+
+    def test_it_stops_at_once_on_an_error_that_will_hit_every_customer(
+        self, stripe_fake
+    ):
+        recorded_with_subscriptions("cus_1", "cus_2")
+        stripe_fake.respond_with_message_echoing("GET", "/v1/customers/cus_1", "sk_x")
+
+        with pytest.raises(CommandError, match="AuthenticationError"):
+            run()
+
+        assert "/v1/customers/cus_2" not in stripe_fake.paths()
+
+    def test_it_removes_nothing_when_it_stops_on_such_an_error(self, stripe_fake):
+        recorded_with_subscriptions("cus_1", "cus_2", "cus_3")
+        stripe_holds(stripe_fake, "cus_1")
+        stripe_holds(stripe_fake, "cus_2")
+        every_customer_missing(stripe_fake, "cus_1")
+        stripe_fake.respond_with_message_echoing("GET", "/v1/customers/cus_3", "sk_x")
+
+        with pytest.raises(CommandError):
+            run()
+
+        assert Customer.objects.count() == 3
 
 
 @pytest.mark.django_db

@@ -389,6 +389,33 @@ class TestCustomerSync:
         assert not Customer.objects.filter(pk=customer.pk).exists()
         assert Subscription.objects.count() == 0
 
+    def test_a_customer_stripe_does_not_have_is_kept_when_asked_not_to_forget_it(
+        self, stripe_fake
+    ):
+        customer = StripeCustomerFactory(stripe_id="cus_1")
+        StripeSubscriptionFactory(customer=customer)
+        stripe_fake.respond_with_error("GET", "/v1/customers/cus_1", "resource_missing")
+
+        held = customer.sync(forget_missing=False)
+
+        assert held is False
+        assert Customer.objects.filter(pk=customer.pk).exists()
+        assert Subscription.objects.count() == 1
+
+    def test_a_customer_stripe_holds_is_synced_and_reported_held(self, stripe_fake):
+        customer = StripeCustomerFactory(stripe_id="cus_1")
+        stripe_holds(
+            stripe_fake,
+            "cus_1",
+            subscription_payload("sub_1", "cus_1"),
+            products={"prod_1": "Pro"},
+        )
+
+        held = customer.sync(forget_missing=False)
+
+        assert held is True
+        assert Subscription.objects.filter(stripe_id="sub_1").exists()
+
     def test_any_other_stripe_error_propagates_and_changes_nothing(self, stripe_fake):
         customer = StripeCustomerFactory(stripe_id="cus_1")
         kept = StripeSubscriptionFactory(customer=customer, status="active")
@@ -1103,6 +1130,14 @@ class TestCustomerStartCheckout:
         (params,) = posted(session_created, SESSIONS)
         assert params["customer"] == ["cus_made"]
         assert "customer_email" not in params
+
+    def test_the_customer_made_carries_the_users_key_so_stripe_can_trace_it_back(
+        self, session_created, user
+    ):
+        Customer.start_checkout(user, "price_1", SUCCESS, CANCEL)
+
+        (made,) = posted(session_created, CUSTOMERS)
+        assert made["metadata[user_pk]"] == [str(user.pk)]
 
     def test_an_account_with_no_email_has_a_customer_made_without_one(
         self, session_created, user
