@@ -14,12 +14,10 @@
     {% for line in lines %}
       <c-stripe.email.summary-row :label="line.label" detail="{{ line.start|date:'DATE_FORMAT' }} – {{ line.end|date:'DATE_FORMAT' }}" value="{{ line.amount }}" />
     {% endfor %}
-    {% if adjustments %}
-      <c-stripe.email.summary-row label="{% translate 'Subtotal' %}" value="{{ subtotal }}" />
-      {% for adjustment in adjustments %}
-        <c-stripe.email.summary-row :label="adjustment.label" value="{{ adjustment.amount }}" />
-      {% endfor %}
-    {% endif %}
+    <c-stripe.email.summary-row label="{% translate 'Subtotal' %}" value="{{ subtotal }}" />
+    {% for adjustment in adjustments %}
+      <c-stripe.email.summary-row :label="adjustment.label" value="{{ adjustment.amount }}" />
+    {% endfor %}
     {% if invoice_total %}<c-stripe.email.summary-row label="{% translate 'Invoice total' %}" value="{{ invoice_total }}" />{% endif %}
     <c-stripe.email.summary-row label="{% translate 'Total paid' %}" value="{{ total }}" total />
   </c-stripe.email.summary>

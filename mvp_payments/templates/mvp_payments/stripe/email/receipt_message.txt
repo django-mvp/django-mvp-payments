@@ -4,9 +4,9 @@
 {% endif %}{% translate "Paid on" %}: {{ paid_at|date:"DATE_FORMAT" }}
 {% for line in lines %}
 {{ line.label }} ({{ line.start|date:"DATE_FORMAT" }} – {{ line.end|date:"DATE_FORMAT" }}): {{ line.amount }}{% endfor %}
-{% if adjustments %}{% translate "Subtotal" %}: {{ subtotal }}
+{% translate "Subtotal" %}: {{ subtotal }}
 {% for adjustment in adjustments %}{{ adjustment.label }}: {{ adjustment.amount }}
-{% endfor %}{% endif %}{% if invoice_total %}{% translate "Invoice total" %}: {{ invoice_total }}
+{% endfor %}{% if invoice_total %}{% translate "Invoice total" %}: {{ invoice_total }}
 {% endif %}{% translate "Total paid" %}: {{ total }}
 
 {% translate "View the invoice" %}: {{ invoice_url }}

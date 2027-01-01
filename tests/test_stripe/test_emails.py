@@ -10,16 +10,18 @@ import re
 from datetime import UTC, datetime
 
 import pytest
+from django.conf import settings
 from django.contrib.sites.models import Site
 from django.core import mail
 from django.core.mail.backends.base import BaseEmailBackend
 from django.test import override_settings
+from django.utils import formats, timezone, translation
 from django.urls import reverse
 from mvp.preferences import registry
 
 from mvp_payments.money import Money
 from mvp_payments.stripe import emails
-from mvp_payments.stripe.models import EmailedEvent
+from mvp_payments.stripe.models import EmailedEvent, from_epoch
 from tests.factories import (
     EmailedEventFactory,
     StripeCustomerFactory,
@@ -353,6 +355,14 @@ def sent_receipt():
     return message, message.alternatives[0][0]
 
 
+def as_the_person_reads_it(user, epoch):
+    """A moment as the email formats it: the person's language and time zone."""
+    locale = registry.get_preferences(user)["locale"]
+    language = locale.get("language") or settings.LANGUAGE_CODE
+    with translation.override(language), timezone.override(locale["timezone"]):
+        return formats.date_format(timezone.localtime(from_epoch(epoch)), "DATE_FORMAT")
+
+
 class TestTheReceipt(ReceiptCase):
     def test_it_goes_to_the_account_and_states_what_stripe_states(
         self, post, person, stripe
@@ -376,6 +386,46 @@ class TestTheReceipt(ReceiptCase):
             assert "https://invoice.stripe.com/i/in_1" in text
             assert "https://pay.stripe.com/invoice/in_1/pdf" in text
         assert "Pat" in message.body
+
+    def test_it_states_the_day_it_was_paid_and_the_period_each_line_covers(
+        self, post, person, stripe
+    ):
+        start, end = 1_788_000_000, 1_790_600_000
+        line = invoice_line_payload("il_1", 2000, period_start=start, period_end=end)
+        invoice = invoice_payload("in_1", "cus_1", paid_at=PAID_AT, lines=[line])
+        stripe_has(stripe, invoice)
+
+        post(paid_invoice(invoice))
+
+        message, html = sent_receipt()
+        paid_on = as_the_person_reads_it(person, PAID_AT)
+        period = (
+            f"{as_the_person_reads_it(person, start)} \u2013 "
+            f"{as_the_person_reads_it(person, end)}"
+        )
+        assert paid_on not in period
+        for text in (message.body, html):
+            assert f"{paid_on}" in text
+            assert period in text
+        assert f"Paid on: {paid_on}" in message.body
+
+    def test_it_states_the_subtotal_with_no_discount_or_tax(self, post, person, stripe):
+        lines = [
+            invoice_line_payload("il_1", 1200),
+            invoice_line_payload("il_2", 1300),
+        ]
+        invoice = invoice_payload(
+            "in_1", "cus_1", amount_paid=2500, subtotal=2500, total=2500, lines=lines
+        )
+        stripe_has(stripe, invoice)
+
+        post(paid_invoice(invoice))
+
+        message, html = sent_receipt()
+        assert f"Subtotal: {Money(2500, 'usd')}" in message.body
+        assert re.search(
+            rf"Subtotal.*?{re.escape(str(Money(2500, 'usd')))}", html, re.DOTALL
+        )
 
     def test_the_plan_falls_back_to_the_product_stripe_names(
         self, post, person, stripe
@@ -659,7 +709,7 @@ class TestTheFailedPaymentEmail(FailedPaymentCase):
         for text in (message.body, html):
             assert str(Money(2000, "usd")) in text
             assert "INV-0042" in text
-            assert NEXT_ATTEMPT_YEAR in text
+            assert as_the_person_reads_it(person, NEXT_ATTEMPT) in text
         assert "Pat" in message.body
 
     def test_with_a_next_attempt_the_subscriptions_page_comes_before_the_invoice(
