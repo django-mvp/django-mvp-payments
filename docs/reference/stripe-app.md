@@ -97,7 +97,7 @@ the app receives.
 
 ## Records
 
-Both tables carry the `mvp_payments_stripe` label.
+All tables carry the `mvp_payments_stripe` label.
 
 ### `Customer`
 
@@ -137,6 +137,23 @@ subscribes twice has two rows. Newest billing period first is the default order.
 | `updated` | When the row was last written from Stripe |
 
 Records change only from what Stripe reports. Nothing here is edited by hand.
+
+### `EmailedEvent`
+
+One row for each Stripe event the site has sent, or is sending, an email about, so that an event
+Stripe delivers twice, or twice at once, sends one email. It holds no person's data. It is not
+shown in the admin.
+
+| Field | Holds |
+|---|---|
+| `event_id` | Stripe's event identifier. Unique |
+| `created` | When the event was claimed |
+
+`EmailedEvent.objects.claim(event_id)` records the event and returns `True`, or returns `False`
+when it is already recorded. It runs in a savepoint, so a refused claim does not break a
+transaction the caller is in. A granted claim also removes the rows older than thirty days.
+`EmailedEvent.objects.release(event_id)` forgets the event, so a repeat delivery may send its email
+again; the site releases an event whose email could not be sent.
 
 ## The catalogue
 

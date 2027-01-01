@@ -6,7 +6,7 @@ Rows are written only from what Stripe reports (Article XI), never by hand.
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import stripe
@@ -14,6 +14,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractBaseUser, AbstractUser, AnonymousUser
 from django.db import IntegrityError, models, transaction
+from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.debug import sensitive_variables
@@ -686,3 +687,75 @@ class Subscription(models.Model):
     def __str__(self) -> str:
         """Name the subscription by Stripe's identifier for it."""
         return self.stripe_id
+
+
+class EmailedEventManager(models.Manager["EmailedEvent"]):
+    """Claim a Stripe event before emailing about it, so one event sends one email."""
+
+    #: How long the record of an event is kept. Stripe stops redelivering an event
+    #: within three days, so a month is far more than a repeat delivery needs.
+    KEEP = timedelta(days=30)
+
+    def claim(self, event_id: str) -> bool:
+        """Record that an email is being sent for an event.
+
+        The insert runs in a savepoint, so a refused claim does not break a transaction
+        the caller is already in. A newly granted claim also removes the records older
+        than thirty days.
+
+        Args:
+            event_id: Stripe's identifier for the event.
+
+        Returns:
+            ``True`` when this call recorded the event, ``False`` when it was already
+            recorded, which means another delivery has sent or is sending the email.
+        """
+        try:
+            with transaction.atomic():
+                self.create(event_id=event_id)
+        except IntegrityError:
+            return False
+        self.filter(created__lt=timezone.now() - self.KEEP).delete()
+        return True
+
+    def release(self, event_id: str) -> None:
+        """Forget an event, so a repeat delivery may send its email again.
+
+        Args:
+            event_id: Stripe's identifier for the event.
+        """
+        self.filter(event_id=event_id).delete()
+
+
+class EmailedEvent(models.Model):
+    """A Stripe event the site has sent, or is sending, an email about.
+
+    Attributes:
+        event_id: Stripe's identifier for the event.
+        created: When the event was claimed.
+        objects: The manager that claims and releases an event.
+    """
+
+    event_id = models.CharField(
+        _("event ID"),
+        max_length=255,
+        unique=True,
+        help_text=_("Stripe's identifier for the event, such as evt_123."),
+    )
+    created = models.DateTimeField(
+        _("created"),
+        default=timezone.now,
+        help_text=_(
+            "When the event was claimed. Records older than a month are removed."
+        ),
+    )
+
+    objects = EmailedEventManager()
+
+    class Meta:
+        verbose_name = _("emailed event")
+        verbose_name_plural = _("emailed events")
+
+    def __str__(self) -> str:
+        """Name the record by Stripe's identifier for the event."""
+        return self.event_id

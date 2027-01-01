@@ -54,15 +54,17 @@ class TestModelDeclarations:
             assert model._meta.original_attrs["verbose_name"]
             assert model._meta.original_attrs["verbose_name_plural"]
 
-    def test_the_app_has_exactly_a_customer_and_a_subscription(self):
+    def test_the_app_has_exactly_the_three_models_it_keeps(self):
         assert sorted(model.__name__ for model in APP_MODELS) == [
             "Customer",
+            "EmailedEvent",
             "Subscription",
         ]
 
     def test_tables_carry_the_app_label(self):
         assert sorted(model._meta.db_table for model in APP_MODELS) == [
             "mvp_payments_stripe_customer",
+            "mvp_payments_stripe_emailedevent",
             "mvp_payments_stripe_subscription",
         ]
 
