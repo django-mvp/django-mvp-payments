@@ -90,3 +90,23 @@ not carried over. A task documents a public name where it adds it.
   subscriber's time zone (US3 scenario 1), not the date alone, in the subject-free body of both
   the text and the HTML. Test: a person on `Asia/Tokyo` and one on `America/Los_Angeles` with the
   same `trial_end` get the time of day of their own zone in the context the templates read.
+
+## Phase 7 — User Story 1 review fixes (P1)
+
+### Group 7
+
+- [ ] T012 [US1] The receipt always draws its subtotal, in the text and the HTML, as US1 scenario 1
+  and the reference say. Test with an invoice of two lines and no discount or tax whose subtotal
+  differs from each line, asserting a subtotal row.
+- [ ] T013 [US1] Tests that read the receipt's paid-on date and each line's period, with a paid
+  date on a different day from the period's start and end, and the failed-payment email's retry
+  date as formatted, not just its year.
+- [ ] T014 [US1] `docs/developer/turn-on-the-billing-emails.md` points at the section of
+  `docs/reference/stripe-app.md` that lists each email's template context.
+- [ ] T015 [US1] A tax Stripe states as inclusive is labelled as included in the subtotal
+  ("Includes %(tax)s", translated), with Stripe's amount unchanged; test with an inclusive and an
+  exclusive tax. Record in `decisions.md` that a discount is shown as a deduction by its sign in
+  the receipt's row, Stripe's amount kept as stated.
+- [ ] T016 [US1] Tighten three weak assertions: `first_payment == Money(2500, "usd")` in the
+  cancel-after-trial test, drop the `None` address case that duplicates `""`, and drop the
+  `conf.BOOLEANS` membership assertion in `tests/test_stripe/test_checks.py`.
