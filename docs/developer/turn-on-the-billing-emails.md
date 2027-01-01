@@ -65,8 +65,8 @@ Each email has three templates in `mvp_payments/stripe/email/`: `<name>_subject.
 `<name>_message.txt` and `<name>_message.html`, where `<name>` is `receipt`, `payment_failed` or
 `trial_ending`. To replace one, put a file of the same name at the same path in a `templates`
 directory of your own app, listed before `mvp_payments.stripe` in `INSTALLED_APPS`, or in a
-directory in your template settings. The [reference](../reference/stripe-events.md) lists what
-each template is given.
+directory in your template settings. The [reference](../reference/stripe-app.md#module-names) lists what
+each template is given, under `ReceiptEmail`, `PaymentFailedEmail` and `TrialEndingEmail`.
 
 The HTML emails lay out their amounts with two components, `<c-stripe.email.summary>` and
 `<c-stripe.email.summary-row>`. Replace either the same way, at `cotton/stripe/email/summary.html`
