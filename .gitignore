@@ -64,3 +64,6 @@ env.bak/
 venv.bak/
 
 dist
+
+# Scratch files written by local tooling inside the checkout
+.openclaw/
