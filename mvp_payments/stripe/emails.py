@@ -552,10 +552,10 @@ class TrialEndingEmail(BillingEmail):
 
         Returns:
             The base context with the date and the time of day the trial ends in the
-            person's time zone, the plan, the plan it moves to (``None`` when it stays), whether it is
-            cancelling, whether a payment method is on file, what Stripe does without
-            one, the first payment (``None`` when cancelling) and how often the person
-            is billed.
+            person's time zone, the plan, the plan it moves to (``None`` when it stays),
+            whether it is cancelling, whether a payment method is on file, what Stripe
+            does without one, the first payment (``None`` when cancelling) and how often
+            the person is billed.
         """
         subscription = data["subscription"]
         trial_end = cast("datetime", from_epoch(subscription["trial_end"]))
