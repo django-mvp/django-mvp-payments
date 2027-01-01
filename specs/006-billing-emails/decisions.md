@@ -104,3 +104,23 @@ would need a task runner the package does not depend on (Article VII).
 The billing emails do for a provider's customer emails what G1 does for its pages: a project gets
 them looking like the rest of its site without building them. Extending G1's wording keeps one
 goal for one aim. A separate goal is the alternative if that reads as widening G1 too far.
+
+## Settled while building
+
+### D1 — A table remembers which events were emailed
+
+FR-007 is a MUST. A cache entry is forgotten on a flush and guards nothing on the dummy cache or a
+cache each worker keeps for itself, both of which the app's own checks warn about. A table, unique
+on the event's identifier, is claimed before the email is written and removed when it cannot be
+sent, so two deliveries at once send one email and a failed send does not count. It holds the
+identifier and the time only. Rows older than thirty days go when a new one is claimed.
+
+**ADR:** 0018
+
+### D2 — The plan's own django-mvp and compliance pins are left as they are
+
+Bringing the packages up to date finds django-mvp 0.54.0 capped out by this repository's
+`<0.54` and django-mvp-compliance 0.6.9 requiring django-mvp below 0.53. Nothing here needs either
+release, and compliance's own release is the one that lifts the hold.
+
+**ADR:** none — a dependency note, not a decision about the package's design
