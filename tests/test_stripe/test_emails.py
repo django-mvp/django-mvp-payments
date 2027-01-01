@@ -1085,6 +1085,18 @@ class TestTheTrialEndingEmail(TrialCase):
             assert str(Money(2500, "usd")) not in text
             assert subscriptions_address() in text
 
+    def test_a_cancellation_after_the_trial_ends_is_not_the_trial_ending_it(
+        self, post, person, stripe, written
+    ):
+        subscription = trialing(cancel_at=TRIAL_END + 86400)
+        stripe_holds(stripe, subscription)
+
+        post(trial_will_end(subscription))
+
+        (context,) = written
+        assert context["cancelling"] is False
+        assert context["first_payment"] is not None
+
     def test_a_zero_decimal_currency_is_stated_as_stripe_states_it(
         self, post, person, stripe
     ):
