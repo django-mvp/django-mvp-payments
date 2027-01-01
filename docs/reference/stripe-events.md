@@ -153,4 +153,4 @@ to ask Stripe is logged and tried again on its next delivery, as for the receipt
 
 The demo has one receiver, `demo.receivers.log_failed_payment`, which logs `invoice.payment_failed`.
 Its billing emails are turned on by the three settings above, and the event types they need are in
-[how to turn on the billing emails](../how-to/turn-on-the-billing-emails.md).
+[how to turn on the billing emails](../developer/turn-on-the-billing-emails.md).

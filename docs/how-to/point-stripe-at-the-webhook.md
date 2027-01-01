@@ -36,7 +36,7 @@ Stripe Dashboard and connect a receiver, as [reacting to Stripe events](../refer
 explains. Stripe sends an endpoint only the types it is told to.
 
 To have the site send its own receipt, failed-payment and trial-ending emails, turn them on as
-[how to turn on the billing emails](turn-on-the-billing-emails.md) describes. That adds three more
+[how to turn on the billing emails](../developer/turn-on-the-billing-emails.md) describes. That adds three more
 event types to the endpoint.
 
 If webhooks were missed, for example while the endpoint was down, bring the records back into step

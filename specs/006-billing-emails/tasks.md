@@ -76,7 +76,7 @@ not carried over. A task documents a public name where it adds it.
 - [ ] T008 [US4] Tests that a project's template of each of the nine names, and of either row
   component, replaces the package's. Depends on T005–T007, so it runs last. Add the three event types to the demo's `stripe listen` list and any demo
   settings needed.
-- [ ] T009 [US4] `docs/how-to/turn-on-the-billing-emails.md` (each setting, its event type, the
+- [ ] T009 [US4] `docs/developer/turn-on-the-billing-emails.md` (each setting, its event type, the
   Stripe customer email to turn off, the site address the links use, the note on a slow backend),
   linked from `point-stripe-at-the-webhook.md` and the README; the rewrites listed under "Rules
   this changes" in `spec.md` (constitution, README, `stripe-events.md`, AGENTS.md, GOALS.md);

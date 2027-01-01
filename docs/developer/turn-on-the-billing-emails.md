@@ -3,7 +3,7 @@
 The Stripe app can send three emails itself, in your site's layout and language, through your
 project's email backend: a receipt, a notice that a payment failed and a reminder before a trial
 ends. All three are off by default, so a project that still relies on Stripe's own emails never
-sends two. Do this once the [webhook is set up](point-stripe-at-the-webhook.md).
+sends two. Do this once the [webhook is set up](../how-to/point-stripe-at-the-webhook.md).
 
 ## Choose the emails
 

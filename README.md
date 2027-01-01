@@ -99,7 +99,7 @@ section of the Account Center's navigation and its own card to the Account Cente
 backend you have not installed contributes nothing. There is no settings block, no flag to turn on
 and no registry to populate for the pages — what is in `INSTALLED_APPS` decides what exists. The
 Stripe app's billing emails are the exception: each is turned on by its own setting and is off by
-default. See [how to turn on the billing emails](https://github.com/django-mvp/django-mvp-payments/blob/main/docs/how-to/turn-on-the-billing-emails.md).
+default. See [how to turn on the billing emails](https://github.com/django-mvp/django-mvp-payments/blob/main/docs/developer/turn-on-the-billing-emails.md).
 
 ### The Stripe app
 
@@ -128,7 +128,7 @@ the settings, the records and the webhook.
 
 To send a receipt, a failed-payment notice and a trial-ending reminder from the site instead of
 Stripe, see
-[how to turn on the billing emails](https://github.com/django-mvp/django-mvp-payments/blob/main/docs/how-to/turn-on-the-billing-emails.md).
+[how to turn on the billing emails](https://github.com/django-mvp/django-mvp-payments/blob/main/docs/developer/turn-on-the-billing-emails.md).
 
 If your project uses [django-mvp-compliance](https://github.com/django-mvp/django-mvp-compliance)
 to give people a copy of their data and let them delete their account, add the Stripe app's

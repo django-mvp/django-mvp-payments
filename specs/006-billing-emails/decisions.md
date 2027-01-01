@@ -141,3 +141,11 @@ due, the claim is released with the failed ones, so a later delivery of the same
 Stripe holds then. A claim is kept only for an email that was sent.
 
 **ADR:** none — a detail of the receiver
+
+### D5 — The how-to sits in the developer guide
+
+The documentation layout check places a new page under `developer/` or `reference/`, and this
+repository has no folder of its own declared for how-tos. The page is `docs/developer/`, linked
+from `point-stripe-at-the-webhook.md`, rather than beside it.
+
+**ADR:** none — a placement

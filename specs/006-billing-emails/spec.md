@@ -339,7 +339,7 @@ lists the checks.
 - **FR-023**: Each email's subject, plain-text body and HTML body MUST be a template of its own
   under `mvp_payments/stripe/email/`, which a project replaces by shipping a template of the same
   name, and the receipt's row components MUST be replaceable the same way.
-- **FR-024**: The pull request MUST add a how-to beside `docs/how-to/point-stripe-at-the-webhook.md`
+- **FR-024**: The pull request MUST add a how-to in the developer guide, linked from `docs/how-to/point-stripe-at-the-webhook.md`
   covering each setting, the event type each needs added to the webhook endpoint in Stripe, the
   matching Stripe customer email to turn off in Stripe's dashboard, and the site address the
   links are built from. It MUST document the settings in the Stripe app reference, add a
