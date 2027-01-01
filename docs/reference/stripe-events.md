@@ -64,6 +64,11 @@ not change the answer: the webhook still answers 200, because Stripe sending the
 not change what the app has already recorded. The failure is logged by the event's identifier and
 type, and never its body, which holds personal details.
 
+The app itself connects one receiver to the signal, which sends the site's own billing emails when
+the project turns them on with `STRIPE_EMAIL_RECEIPT`, `STRIPE_EMAIL_PAYMENT_FAILED` and
+`STRIPE_EMAIL_TRIAL_ENDING` ([the settings](stripe-app.md#settings)). It sends nothing while they
+are `False`.
+
 ## Rules for a receiver
 
 - **Expect the same event twice, and events out of order.** Stripe delivers an event at least once.

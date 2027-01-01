@@ -321,6 +321,12 @@ def subscription_payload(
     period_end: int = 1_792_592_000,
     cancel_at_period_end: bool = False,
     ended_at: int | None = None,
+    trial_end: int | None = None,
+    cancel_at: int | None = None,
+    schedule: str | None = None,
+    default_payment_method: str | None = None,
+    default_source: str | None = None,
+    trial_settings: dict | None = None,
 ) -> dict:
     """Build a Stripe subscription object in the API version the app is written against.
 
@@ -340,6 +346,13 @@ def subscription_payload(
         period_end: The period's end, in epoch seconds.
         cancel_at_period_end: Whether it ends when the period does.
         ended_at: When it ended, in epoch seconds, or ``None``.
+        trial_end: When the trial ends, in epoch seconds, or ``None``.
+        cancel_at: When it is set to end, in epoch seconds, or ``None``.
+        schedule: The identifier of the schedule that manages it, or ``None``.
+        default_payment_method: The payment method it bills, or ``None``.
+        default_source: The legacy source it bills, or ``None``.
+        trial_settings: What Stripe does when the trial ends without a payment
+            method, or ``None`` for Stripe's own default.
 
     Returns:
         The object as Stripe returns it.
@@ -351,6 +364,13 @@ def subscription_payload(
         "status": status,
         "cancel_at_period_end": cancel_at_period_end,
         "ended_at": ended_at,
+        "trial_end": trial_end,
+        "cancel_at": cancel_at,
+        "schedule": schedule,
+        "default_payment_method": default_payment_method,
+        "default_source": default_source,
+        "trial_settings": trial_settings
+        or {"end_behavior": {"missing_payment_method": "create_invoice"}},
         "items": {
             "object": "list",
             "has_more": False,
@@ -375,6 +395,129 @@ def subscription_payload(
                 }
             ],
         },
+    }
+
+
+def invoice_line_payload(
+    stripe_id: str,
+    amount: int,
+    *,
+    product: str = "prod_1",
+    period_start: int = 1_790_000_000,
+    period_end: int = 1_792_592_000,
+    quantity: int = 1,
+    proration: bool = False,
+) -> dict:
+    """Build one line of a Stripe invoice.
+
+    Args:
+        stripe_id: The line's identifier.
+        amount: The line's amount in the currency's minor unit, negative for a credit.
+        product: The price's product identifier, unexpanded.
+        period_start: The period the line covers, from, in epoch seconds.
+        period_end: The period the line covers, to, in epoch seconds.
+        quantity: How many seats or units the line bills.
+        proration: Whether the line is a proration.
+
+    Returns:
+        The object as Stripe returns it.
+    """
+    return {
+        "id": stripe_id,
+        "object": "line_item",
+        "amount": amount,
+        "quantity": quantity,
+        "period": {"start": period_start, "end": period_end},
+        "pricing": {"type": "price_details", "price_details": {"product": product}},
+        "parent": {
+            "type": "subscription_item_details",
+            "subscription_item_details": {"proration": proration},
+        },
+    }
+
+
+def invoice_payload(
+    stripe_id: str,
+    customer: str,
+    *,
+    subscription: str | None = "sub_1",
+    number: str | None = "INV-0001",
+    currency: str = "usd",
+    status: str = "paid",
+    amount_due: int = 2000,
+    amount_paid: int = 2000,
+    subtotal: int = 2000,
+    total: int = 2000,
+    starting_balance: int = 0,
+    paid_at: int | None = 1_790_000_100,
+    next_payment_attempt: int | None = None,
+    lines: list[dict] | None = None,
+    has_more_lines: bool = False,
+    total_discount_amounts: list[dict] | None = None,
+    total_taxes: list[dict] | None = None,
+) -> dict:
+    """Build a Stripe invoice in the API version the app is written against.
+
+    The subscription an invoice bills sits under ``parent``, and a line's product
+    under its ``pricing``.
+
+    Args:
+        stripe_id: The invoice's identifier.
+        customer: The owning customer's identifier.
+        subscription: The subscription it bills, or ``None`` for a one-off invoice.
+        number: The invoice number, or ``None`` for a draft.
+        currency: The lower-case currency code.
+        status: The status Stripe reports.
+        amount_due: What was due, in the minor unit.
+        amount_paid: What was paid, in the minor unit.
+        subtotal: The total before discounts and tax.
+        total: The total after discounts and tax, before a credit balance.
+        starting_balance: The customer's balance when the invoice was finalised.
+        paid_at: When it was paid, in epoch seconds, or ``None``.
+        next_payment_attempt: When Stripe tries again, in epoch seconds, or ``None``.
+        lines: The lines, or one line for the amount paid when left out.
+        has_more_lines: Whether Stripe holds further lines than ``lines``.
+        total_discount_amounts: The discounts taken off, each with an ``amount``.
+        total_taxes: The taxes, each with an ``amount`` and ``tax_rate_details``.
+
+    Returns:
+        The object as Stripe returns it.
+    """
+    parent = (
+        {
+            "type": "subscription_details",
+            "subscription_details": {"subscription": subscription},
+        }
+        if subscription
+        else None
+    )
+    return {
+        "id": stripe_id,
+        "object": "invoice",
+        "customer": customer,
+        "number": number,
+        "currency": currency,
+        "status": status,
+        "amount_due": amount_due,
+        "amount_paid": amount_paid,
+        "subtotal": subtotal,
+        "total": total,
+        "starting_balance": starting_balance,
+        "hosted_invoice_url": f"https://invoice.stripe.com/i/{stripe_id}",
+        "invoice_pdf": f"https://pay.stripe.com/invoice/{stripe_id}/pdf",
+        "status_transitions": {"paid_at": paid_at},
+        "next_payment_attempt": next_payment_attempt,
+        "parent": parent,
+        "lines": {
+            "object": "list",
+            "has_more": has_more_lines,
+            "url": f"/v1/invoices/{stripe_id}/lines",
+            "data": lines
+            if lines is not None
+            else [invoice_line_payload(f"il_{stripe_id}", amount_paid)],
+        },
+        "total_discount_amounts": total_discount_amounts or [],
+        "total_taxes": total_taxes or [],
     }
 
 

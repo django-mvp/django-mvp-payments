@@ -133,3 +133,11 @@ uncollectible after the last attempt, the final-attempt email may not go out. Th
 are kept; the how-to names that retry setting. Raised in the report as a question for the spec.
 
 **ADR:** none — a reading of an approved requirement
+
+### D4 — A claim is released when there is nothing to send
+
+The receiver claims an event before asking Stripe about it. When Stripe's answer means no email is
+due, the claim is released with the failed ones, so a later delivery of the same event reads what
+Stripe holds then. A claim is kept only for an email that was sent.
+
+**ADR:** none — a detail of the receiver

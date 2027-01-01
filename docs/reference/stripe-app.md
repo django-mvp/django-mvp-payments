@@ -583,6 +583,27 @@ undescribed.
 : Send the signal for a handled event, and find the Stripe customer identifier an event's object
   names, whatever its type.
 
-`mvp_payments.stripe.models.logger` and `mvp_payments.stripe.views.logger`
+`mvp_payments.stripe.emails.BillingEmail(event, customer)`
+: One email the site sends about a Stripe event. A subclass sets `event_type`, `setting` and
+  `prefix` (the start of its template names under `mvp_payments/stripe/email/`: `<prefix>_subject.txt`,
+  `<prefix>_message.txt` and `<prefix>_message.html`), and overrides `fetch()` to ask Stripe for what
+  the email states (`None` means there is nothing to send) and `context(user, data)` to build what
+  the templates read. `recipient()` is the customer's account, or `None` when it is inactive or holds
+  no address. `render(context)` returns the subject, the text and the HTML. `send(user)` renders in
+  the person's language and time zone, from their `locale` preferences (the project's
+  `LANGUAGE_CODE` when they are on automatic or the project has one language), then sends.
+
+`mvp_payments.stripe.emails.EMAILS`
+: The email each Stripe event type sends, by event type.
+
+`mvp_payments.stripe.emails.send_for_event(sender, event, customer, **kwargs)`
+: The receiver of `stripe_event_received` that sends the email an event's type calls for, when its
+  setting is `True`, the customer is one the site keeps and the account has an address and is active.
+  It claims the event with `EmailedEvent.objects.claim()` first, so one event sends one email, and
+  releases the claim when the send fails or there was nothing to send. A failure is logged as the
+  event's identifier, its type and the exception's class name only.
+
+`mvp_payments.stripe.models.logger`, `mvp_payments.stripe.views.logger` and
+`mvp_payments.stripe.emails.logger`
 : The modules' loggers, named after the module. They record error types and identifiers, never a
   secret or Stripe's message.

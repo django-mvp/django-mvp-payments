@@ -53,8 +53,12 @@ class StripeConfig(AppConfig):
         super().__init__(app_name, app_module)
 
     def ready(self) -> None:
-        """Register the system checks."""
-        from . import checks
+        """Register the system checks and connect the receiver that sends the emails."""
+        from . import checks, emails
+        from .signals import stripe_event_received
 
+        stripe_event_received.connect(
+            emails.send_for_event, dispatch_uid="mvp_payments_stripe.send_for_event"
+        )
         register(checks.check_settings, "mvp_payments_stripe")
         register(checks.check_cache, "mvp_payments_stripe", Tags.caches)
