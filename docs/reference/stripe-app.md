@@ -149,10 +149,10 @@ shown in the admin.
 | `event_id` | Stripe's event identifier. Unique |
 | `created` | When the event was claimed |
 
-`EmailedEvent.objects.claim(event_id)` records the event and returns `True`, or returns `False`
+`EmailedEvent.objects` is an `EmailedEventManager`. `claim(event_id)` records the event and returns `True`, or returns `False`
 when it is already recorded. It runs in a savepoint, so a refused claim does not break a
 transaction the caller is in. A granted claim also removes the rows older than thirty days.
-`EmailedEvent.objects.release(event_id)` forgets the event, so a repeat delivery may send its email
+`release(event_id)` forgets the event, so a repeat delivery may send its email
 again; the site releases an event whose email could not be sent.
 
 ## The catalogue

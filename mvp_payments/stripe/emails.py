@@ -1,9 +1,11 @@
-"""The emails the site sends from what Stripe reports: receipts, failed payments, trials.
+"""The emails the site sends from what Stripe reports.
 
-One :class:`BillingEmail` subclass describes each email: the Stripe event that sends it,
-the ``MVP_PAYMENTS`` setting that turns it on and the prefix of its templates.
-:func:`send_for_event` receives every verified event and sends the email the event's type
-calls for, at most once for each event.
+They are receipts, failed payments and trials that are ending.
+
+One :class:`BillingEmail` subclass describes each email: the Stripe event that sends
+it, the ``MVP_PAYMENTS`` setting that turns it on and the prefix of its templates.
+:func:`send_for_event` receives every verified event and sends the email the event's
+type calls for, at most once for each event.
 
 Nothing here changes a record, and every figure in an email is one Stripe states.
 """

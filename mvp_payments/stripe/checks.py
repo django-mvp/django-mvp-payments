@@ -31,8 +31,9 @@ def check_settings(app_configs: Any, **kwargs: Any) -> list[CheckMessage]:
 
     Returns:
         One error for each missing secret, each timeout that is not a whole, positive
-        number of seconds and each email setting that is not ``True`` or ``False``, and one warning for each key the app does not read. A message
-        names the setting, never a value.
+        number of seconds and each email setting that is not ``True`` or ``False``,
+        and one warning for each key the app does not read. A message names the
+        setting, never a value.
     """
     try:
         configured = conf.configured()
