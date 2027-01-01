@@ -417,7 +417,8 @@ class TrialEndingEmail(BillingEmail):
             "Without one, your subscription is cancelled when the trial ends."
         ),
         "pause": lambda: _(
-            "Without one, your subscription is paused when the trial ends, until you add one."
+            "Without one, your subscription is paused when the trial ends, "
+            "until you add one."
         ),
         "create_invoice": lambda: _(
             "Without one, we'll send you the first invoice to pay."
@@ -430,8 +431,8 @@ class TrialEndingEmail(BillingEmail):
         Returns:
             The subscription, whether it is cancelling, whether a payment method is on
             file, the name of each product on it and the plan after the trial, the
-            preview of the first invoice and the schedule's next plan, or ``None`` unless
-            the subscription is still trialing.
+            preview of the first invoice and the schedule's next plan, or ``None``
+            unless the subscription is still trialing.
         """
         stripe_client = client()
         subscription = stripe_client.v1.subscriptions.retrieve(
@@ -501,8 +502,8 @@ class TrialEndingEmail(BillingEmail):
             current: The subscription's current price.
 
         Returns:
-            The price of the first item of the phase that runs at the trial's end, or the
-            current price when the schedule has no such phase.
+            The price of the first item of the phase that runs at the trial's end, or
+            the current price when the schedule has no such phase.
         """
         schedule = stripe_client.v1.subscription_schedules.retrieve(schedule_id)
         for phase in schedule.to_dict().get("phases") or []:
@@ -551,9 +552,10 @@ class TrialEndingEmail(BillingEmail):
 
         Returns:
             The base context with the date the trial ends in the person's time zone, the
-            plan, the plan it moves to (``None`` when it stays), whether it is cancelling,
-            whether a payment method is on file, what Stripe does without one, the first
-            payment (``None`` when cancelling) and how often the person is billed.
+            plan, the plan it moves to (``None`` when it stays), whether it is
+            cancelling, whether a payment method is on file, what Stripe does without
+            one, the first payment (``None`` when cancelling) and how often the person
+            is billed.
         """
         subscription = data["subscription"]
         trial_end = cast("datetime", from_epoch(subscription["trial_end"]))
