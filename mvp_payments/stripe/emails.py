@@ -21,12 +21,16 @@ from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone, translation
+from django.utils.translation import gettext as _
 from mvp.preferences import registry
 
 from mvp_payments.contributions import APP_NAMESPACE
+from mvp_payments.money import Money
 
 from . import conf
-from .models import Customer, EmailedEvent
+from .catalogue import Catalogue
+from .client import client
+from .models import Customer, EmailedEvent, Subscription, from_epoch
 
 logger = logging.getLogger(__name__)
 
@@ -145,8 +149,162 @@ class BillingEmail:
         return True
 
 
+class ReceiptEmail(BillingEmail):
+    """The receipt for a subscription invoice Stripe reports paid.
+
+    It states what the paid invoice states: each line with the period it covers, the
+    subtotal, the discounts and taxes, and the amount paid, with Stripe's own total
+    beside it when a credit balance made the two differ. Nothing is summed or converted.
+    """
+
+    event_type = "invoice.paid"
+    setting = "STRIPE_EMAIL_RECEIPT"
+    prefix = "receipt"
+
+    def fetch(self) -> dict[str, Any] | None:
+        """Retrieve the invoice with every one of its lines.
+
+        Returns:
+            The invoice, its lines, the name of each product on them and the name of each
+            tax rate on it, or ``None`` when the invoice bills no subscription or nothing
+            was paid.
+        """
+        stripe_client = client()
+        invoice = stripe_client.v1.invoices.retrieve(
+            self.event.data.object["id"]
+        ).to_dict()
+        subscription_id = (
+            (invoice.get("parent") or {}).get("subscription_details") or {}
+        ).get("subscription")
+        if not subscription_id or invoice["amount_paid"] <= 0:
+            return None
+        lines = [
+            line.to_dict()
+            for line in stripe_client.v1.invoices.line_items.list(
+                invoice["id"], params={"limit": 100}
+            ).auto_paging_iter()
+        ]
+        product_ids = {
+            product for line in lines if (product := self.product_of(line)) is not None
+        }
+        tax_rate_ids = {
+            rate
+            for tax in invoice.get("total_taxes") or []
+            if (rate := (tax.get("tax_rate_details") or {}).get("tax_rate"))
+        }
+        return {
+            "invoice": invoice,
+            "subscription_id": subscription_id,
+            "lines": lines,
+            "products": Catalogue.product_names(stripe_client, product_ids),
+            "tax_rates": {
+                rate: stripe_client.v1.tax_rates.retrieve(rate).display_name
+                for rate in tax_rate_ids
+            },
+        }
+
+    @staticmethod
+    def product_of(line: Any) -> str | None:
+        """Find the product a line is for.
+
+        Args:
+            line: One line of an invoice.
+
+        Returns:
+            The product's identifier, or ``None`` for a line that names none.
+        """
+        details = (line.get("pricing") or {}).get("price_details") or {}
+        return details.get("product")
+
+    def label(self, line: Any, products: dict[str, str]) -> str:
+        """Say what one line is for, from the product's name.
+
+        Stripe's own description of a line is English only.
+
+        Args:
+            line: One line of the invoice.
+            products: The name of each product on the invoice.
+
+        Returns:
+            The product's name, or words for a credit, remaining time or several seats.
+        """
+        name = (
+            products.get(self.product_of(line) or "") or line.get("description") or ""
+        )
+        details = (line.get("parent") or {}).get("subscription_item_details") or {}
+        if details.get("proration") and line["amount"] < 0:
+            return _("Unused time on %(plan)s") % {"plan": name}
+        if details.get("proration"):
+            return _("Remaining time on %(plan)s") % {"plan": name}
+        quantity = line.get("quantity") or 1
+        if quantity > 1:
+            return _("%(plan)s \u00d7 %(quantity)s") % {
+                "plan": name,
+                "quantity": quantity,
+            }
+        return name
+
+    def context(self, user: Any, data: dict[str, Any]) -> dict[str, Any]:
+        """Build what the receipt's templates read.
+
+        Args:
+            user: The person the email is for.
+            data: What :meth:`fetch` returned.
+
+        Returns:
+            The base context with the plan, the invoice's number, the date it was paid,
+            its lines, discounts and taxes, the subtotal, what was paid, Stripe's total
+            when it differs from that, and the links to the invoice and its PDF.
+        """
+        invoice = data["invoice"]
+        currency = invoice["currency"]
+        lines = [
+            {
+                "label": self.label(line, data["products"]),
+                "start": from_epoch(line["period"]["start"]),
+                "end": from_epoch(line["period"]["end"]),
+                "amount": Money(line["amount"], currency),
+            }
+            for line in data["lines"]
+        ]
+        adjustments = [
+            {"label": _("Discount"), "amount": Money(-item["amount"], currency)}
+            for item in invoice.get("total_discount_amounts") or []
+        ] + [
+            {
+                "label": data["tax_rates"].get(
+                    (tax.get("tax_rate_details") or {}).get("tax_rate"), _("Tax")
+                ),
+                "amount": Money(tax["amount"], currency),
+            }
+            for tax in invoice.get("total_taxes") or []
+        ]
+        recorded = Subscription.objects.filter(
+            stripe_id=data["subscription_id"]
+        ).first()
+        return {
+            **super().context(user, data),
+            "plan": recorded.product_name
+            if recorded
+            else data["products"].get(self.product_of(data["lines"][0]) or "", "")
+            if data["lines"]
+            else "",
+            "number": invoice.get("number"),
+            "paid_at": from_epoch(invoice["status_transitions"]["paid_at"]),
+            "lines": lines,
+            "adjustments": adjustments,
+            "subtotal": Money(invoice["subtotal"], currency),
+            "invoice_total": Money(invoice["total"], currency)
+            if invoice["total"] != invoice["amount_paid"]
+            else None,
+            "total": Money(invoice["amount_paid"], currency),
+            "invoice_url": invoice["hosted_invoice_url"],
+            "pdf_url": invoice.get("invoice_pdf"),
+        }
+
+
 #: The email each event type sends. Each email adds itself here.
-EMAILS: dict[str, type[BillingEmail]] = {}
+EMAILS: dict[str, type[BillingEmail]] = {ReceiptEmail.event_type: ReceiptEmail}
 
 
 def send_for_event(

@@ -607,8 +607,23 @@ undescribed.
   the person's language and time zone, from their `locale` preferences (the project's
   `LANGUAGE_CODE` when they are on automatic or the project has one language), then sends.
 
+`mvp_payments.stripe.emails.ReceiptEmail`
+: The receipt, sent for `invoice.paid` when `STRIPE_EMAIL_RECEIPT` is `True`. `fetch()` retrieves the
+  invoice, reads every page of its lines, and names each line's product (from the cached catalogue,
+  asking Stripe only for one it lacks) and each tax by its rate's display name. It returns `None`, so
+  nothing is sent, unless the invoice bills a subscription and `amount_paid` is above zero. Its
+  templates are `receipt_subject.txt`, `receipt_message.txt` and `receipt_message.html` in
+  `mvp_payments/stripe/email/`. They read `plan`, `number`, `paid_at`, `lines` (each with `label`,
+  `start`, `end` and `amount`), `subtotal`, `adjustments` (each discount and tax, with `label` and
+  `amount`), `invoice_total` (set only when it differs from `total`), `total`, `invoice_url` and
+  `pdf_url`. Every amount is a `Money` Stripe states.
+
+`mvp_payments.stripe.catalogue.Catalogue.product_names(stripe_client, product_ids)`
+: Names products from the cached catalogue, asking Stripe only for one the cache does not hold.
+  Returns each product's identifier and name.
+
 `mvp_payments.stripe.emails.EMAILS`
-: The email each Stripe event type sends, by event type.
+: The email each Stripe event type sends, by event type. It holds `ReceiptEmail` for `invoice.paid`.
 
 `mvp_payments.stripe.emails.send_for_event(sender, event, customer, **kwargs)`
 : The receiver of `stripe_event_received` that sends the email an event's type calls for, when its

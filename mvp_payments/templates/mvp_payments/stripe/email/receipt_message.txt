@@ -1,0 +1,16 @@
+{% load i18n mvp_email %}{% autoescape off %}{% email_url subscriptions_path as subscriptions_url %}{% if name %}{% blocktranslate %}Hi {{ name }}, we've received your payment of {{ total }} for {{ plan }}.{% endblocktranslate %}{% else %}{% blocktranslate %}We've received your payment of {{ total }} for {{ plan }}.{% endblocktranslate %}{% endif %} {% translate "This email is your receipt. Nothing more is due." %}
+
+{% if number %}{% translate "Invoice number" %}: {{ number }}
+{% endif %}{% translate "Paid on" %}: {{ paid_at|date:"DATE_FORMAT" }}
+{% for line in lines %}
+{{ line.label }} ({{ line.start|date:"DATE_FORMAT" }} – {{ line.end|date:"DATE_FORMAT" }}): {{ line.amount }}{% endfor %}
+{% if adjustments %}{% translate "Subtotal" %}: {{ subtotal }}
+{% for adjustment in adjustments %}{{ adjustment.label }}: {{ adjustment.amount }}
+{% endfor %}{% endif %}{% if invoice_total %}{% translate "Invoice total" %}: {{ invoice_total }}
+{% endif %}{% translate "Total paid" %}: {{ total }}
+
+{% translate "View the invoice" %}: {{ invoice_url }}
+{% if pdf_url %}{% translate "Download the invoice as a PDF" %}: {{ pdf_url }}
+{% endif %}
+{% translate "To change your plan or payment details, go to your subscriptions" %}: {{ subscriptions_url }}
+{% endautoescape %}

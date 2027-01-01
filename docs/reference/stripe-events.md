@@ -69,6 +69,26 @@ the project turns them on with `STRIPE_EMAIL_RECEIPT`, `STRIPE_EMAIL_PAYMENT_FAI
 `STRIPE_EMAIL_TRIAL_ENDING` ([the settings](stripe-app.md#settings)). It sends nothing while they
 are `False`.
 
+### The receipt
+
+With `STRIPE_EMAIL_RECEIPT` set to `True`, the app emails the account's address a receipt for each
+`invoice.paid` event. The app retrieves the invoice from Stripe and sends nothing unless it bills a
+subscription and `amount_paid` is above zero. An invoice with no subscription, an invoice of nothing
+and a customer the site does not keep get no receipt.
+
+The receipt names the plan (the site's record of the subscription, otherwise the first line's
+product as Stripe names it), the invoice number and the date it was paid. It lists every line of the
+invoice, across all pages, with the period it covers and its amount. A credit for unused time, the
+remaining time of a change, and a line of several seats are labelled from the product's name in the
+reader's language. Below the lines it shows the subtotal, each discount and tax (a tax by its rate's
+display name) and the total paid. When a credit balance made Stripe's total differ from the amount
+paid, it shows both. Each figure is the amount Stripe states, in its own currency. The receipt links
+to the hosted invoice and, when Stripe has one, to the PDF. It greets the person by first name only
+when they have one.
+
+One event sends at most one receipt. If Stripe cannot be asked, nothing is sent, the failure is
+logged, and Stripe's next delivery of the event tries again.
+
 ## Rules for a receiver
 
 - **Expect the same event twice, and events out of order.** Stripe delivers an event at least once.
