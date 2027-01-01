@@ -1144,3 +1144,128 @@ class TestWhenNoTrialEndingEmailIsSent(TrialCase):
         post(trial_will_end(trialing()))
 
         assert mail.outbox == []
+
+
+EMAIL_TEMPLATES = "mvp_payments/stripe/email"
+EMAIL_COMPONENTS = "cotton/stripe/email"
+EMAIL_KINDS = ["receipt", "payment_failed", "trial_ending"]
+TEMPLATE_NAMES = [
+    f"{kind}_{part}"
+    for kind in EMAIL_KINDS
+    for part in ("subject.txt", "message.txt", "message.html")
+]
+
+
+class OverrideCase:
+    """Tests of a project's own templates, which replace the throwaway email."""
+
+    @pytest.fixture(autouse=True)
+    def probe_email(self, settings):
+        settings.MVP_PAYMENTS = {
+            **settings.MVP_PAYMENTS,
+            "STRIPE_EMAIL_RECEIPT": True,
+            "STRIPE_EMAIL_PAYMENT_FAILED": True,
+            "STRIPE_EMAIL_TRIAL_ENDING": True,
+        }
+
+    @pytest.fixture
+    def project_templates(self, settings, tmp_path):
+        """Put a directory the project owns ahead of every app's templates."""
+        templates = [dict(settings.TEMPLATES[0])]
+        templates[0]["DIRS"] = [str(tmp_path), *templates[0]["DIRS"]]
+        settings.TEMPLATES = templates
+        return tmp_path
+
+    @pytest.fixture
+    def send(self, post, person, stripe):
+        """Deliver the named email's event through the webhook, and return the mail."""
+        StripeSubscriptionFactory(
+            customer=person.stripe_customer, stripe_id="sub_1", product_name="Team plan"
+        )
+
+        def send_email(kind):
+            if kind == "receipt":
+                invoice = invoice_payload("in_1", "cus_1", number="INV-0042")
+                event = paid_invoice(invoice)
+                stripe_has(stripe, invoice)
+            elif kind == "payment_failed":
+                invoice = open_invoice(number="INV-0042")
+                event = failed_invoice(invoice)
+                stripe_has(stripe, invoice)
+            else:
+                event = trial_will_end(trialing())
+                stripe_holds(stripe, trialing())
+            assert post(event).status_code == 200
+            (message,) = mail.outbox
+            return message
+
+        return send_email
+
+
+def write_template(root, relative, text):
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
+class TestAProjectsOwnEmailTemplate(OverrideCase):
+    @pytest.mark.parametrize("name", TEMPLATE_NAMES)
+    def test_the_projects_copy_is_the_one_sent(self, name, project_templates, send):
+        kind = next(kind for kind in EMAIL_KINDS if name.startswith(kind))
+        marker = f"the projects own {name}"
+        write_template(project_templates, f"{EMAIL_TEMPLATES}/{name}", marker)
+
+        message = send(kind)
+
+        if name.endswith("_subject.txt"):
+            assert message.subject == marker
+        elif name.endswith("_message.txt"):
+            assert message.body == marker
+        else:
+            assert message.alternatives[0][0] == marker
+
+    @pytest.mark.parametrize("kind", EMAIL_KINDS)
+    def test_a_template_the_project_leaves_alone_is_still_the_packages(
+        self, kind, project_templates, send
+    ):
+        write_template(
+            project_templates, f"{EMAIL_TEMPLATES}/{kind}_subject.txt", "Own subject"
+        )
+
+        message = send(kind)
+
+        assert message.subject == "Own subject"
+        assert "the projects own" not in message.body
+        assert "Team" in message.body
+
+
+class TestAProjectsOwnRowComponent(OverrideCase):
+    def test_its_summary_is_the_one_in_the_receipt(self, project_templates, send):
+        write_template(
+            project_templates,
+            f"{EMAIL_COMPONENTS}/summary.html",
+            '<table data-testid="the-projects-own-summary">{{ slot }}</table>',
+        )
+
+        html = send("receipt").alternatives[0][0]
+
+        assert 'data-testid="the-projects-own-summary"' in html
+        assert '<table role="presentation"' not in html.split("<body")[1]
+        assert "INV-0042" in html
+
+    def test_its_row_is_the_one_in_the_failed_payment_email(
+        self, project_templates, send
+    ):
+        write_template(
+            project_templates,
+            f"{EMAIL_COMPONENTS}/summary_row.html",
+            '<c-vars label value="" detail="" total=False />'
+            '<tr data-testid="the-projects-own-row">'
+            "<td>{{ label }}</td><td>{{ value }}</td></tr>",
+        )
+
+        html = send("payment_failed").alternatives[0][0]
+
+        assert 'data-testid="the-projects-own-row"' in html
+        assert 'class="mvp-email-rule"' not in html
+        assert "Amount due" in html
