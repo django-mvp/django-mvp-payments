@@ -160,3 +160,49 @@ class TestSettingsShape:
         }
 
         assert stripe_findings() == []
+
+
+EMAIL_SETTINGS = [
+    "STRIPE_EMAIL_RECEIPT",
+    "STRIPE_EMAIL_PAYMENT_FAILED",
+    "STRIPE_EMAIL_TRIAL_ENDING",
+]
+
+
+class TestEmailSettings:
+    @pytest.mark.parametrize("name", EMAIL_SETTINGS)
+    def test_an_email_is_off_until_the_project_turns_it_on(self, settings, name):
+        from mvp_payments.stripe import conf
+
+        settings.MVP_PAYMENTS = {}
+
+        assert conf.get(name) is False
+
+    @pytest.mark.parametrize("value", [None, "yes", 1, 0, "on"])
+    @pytest.mark.parametrize("name", EMAIL_SETTINGS)
+    def test_an_email_setting_that_is_not_a_bool_is_an_error(
+        self, settings, name, value
+    ):
+        settings.MVP_PAYMENTS = {
+            "STRIPE_SECRET_KEY": SECRET,
+            "STRIPE_WEBHOOK_SECRET": WEBHOOK,
+            name: value,
+        }
+
+        findings = stripe_findings()
+
+        assert [finding.id for finding in findings] == ["mvp_payments_stripe.E005"]
+        assert name in findings[0].msg
+        assert str(value) not in findings[0].msg
+
+    @pytest.mark.parametrize("value", [True, False])
+    def test_the_three_email_settings_raise_nothing_when_true_or_false(
+        self, settings, value
+    ):
+        settings.MVP_PAYMENTS = {
+            "STRIPE_SECRET_KEY": SECRET,
+            "STRIPE_WEBHOOK_SECRET": WEBHOOK,
+            **dict.fromkeys(EMAIL_SETTINGS, value),
+        }
+
+        assert stripe_findings() == []

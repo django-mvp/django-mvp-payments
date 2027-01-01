@@ -39,6 +39,19 @@ number of seconds above zero. A key the app does not read is warned about by a
   a worker for about three times this long. Stripe answers every call the app makes in well under a
   second, and a worker left waiting is one a page cannot use.
 
+`STRIPE_EMAIL_RECEIPT`
+: Whether the site emails a person a receipt when Stripe reports an invoice paid. Optional, `False`
+  when not set. Only `True` or `False`: anything else is reported by
+  `mvp_payments_stripe.E005`.
+
+`STRIPE_EMAIL_PAYMENT_FAILED`
+: Whether the site emails a person when Stripe reports a payment failed. Optional, `False` when not
+  set, and only `True` or `False`.
+
+`STRIPE_EMAIL_TRIAL_ENDING`
+: Whether the site emails a person when Stripe reports a trial is about to end. Optional, `False`
+  when not set, and only `True` or `False`.
+
 Neither secret value appears in a template, a log message or an error page. The webhook marks the
 signing secret as sensitive, and building the Stripe client marks both secrets as sensitive, so an
 error report Django builds, such as the one `AdminEmailHandler` mails, shows them as stars. The same
@@ -60,6 +73,7 @@ at info and debug level, so leave that logger above those levels in production.
 | `mvp_payments_stripe.E002` | `MVP_PAYMENTS["STRIPE_WEBHOOK_SECRET"]` is missing or empty |
 | `mvp_payments_stripe.E003` | `MVP_PAYMENTS` is not a dictionary |
 | `mvp_payments_stripe.E004` | `STRIPE_TIMEOUT` or `STRIPE_CATALOGUE_TIMEOUT` is not a whole number of seconds above zero |
+| `mvp_payments_stripe.E005` | `STRIPE_EMAIL_RECEIPT`, `STRIPE_EMAIL_PAYMENT_FAILED` or `STRIPE_EMAIL_TRIAL_ENDING` is not `True` or `False`. The message names the setting |
 | `mvp_payments_stripe.W001` | `CACHES["default"]` is Django's dummy cache. The catalogue is never kept and every view of the plans page asks Stripe, the rate limits cannot count and so refuse every checkout and portal request, and the pause on the return from Stripe never holds |
 | `mvp_payments_stripe.W002` | `MVP_PAYMENTS` has a key the app does not read. The message names the nearest setting when there is one |
 | `mvp_payments_stripe.W003` | `CACHES["default"]` is a local-memory cache. Each process keeps its own copy of the catalogue, its own rate-limit counts and its own return pause, so a change to the plans that Stripe reports reaches only the worker that heard of it. It suits a single process only: use a cache every worker shares |
@@ -83,7 +97,7 @@ the app receives.
 
 ## Records
 
-Both tables carry the `mvp_payments_stripe` label.
+All tables carry the `mvp_payments_stripe` label.
 
 ### `Customer`
 
@@ -123,6 +137,23 @@ subscribes twice has two rows. Newest billing period first is the default order.
 | `updated` | When the row was last written from Stripe |
 
 Records change only from what Stripe reports. Nothing here is edited by hand.
+
+### `EmailedEvent`
+
+One row for each Stripe event the site has sent, or is sending, an email about, so that an event
+Stripe delivers twice, or twice at once, sends one email. It holds no person's data. It is not
+shown in the admin.
+
+| Field | Holds |
+|---|---|
+| `event_id` | Stripe's event identifier. Unique |
+| `created` | When the event was claimed |
+
+`EmailedEvent.objects` is an `EmailedEventManager`. `claim(event_id)` records the event and returns `True`, or returns `False`
+when it is already recorded. It runs in a savepoint, so a refused claim does not break a
+transaction the caller is in. A granted claim also removes the rows older than thirty days.
+`release(event_id)` forgets the event, so a repeat delivery may send its email
+again; the site releases an event whose email could not be sent.
 
 ## The catalogue
 
@@ -512,6 +543,20 @@ nothing. The clearing reaches the plans page only when the cache is shared acros
 
 Every answer has an empty body.
 
+## Email components
+
+The billing emails lay their figures out with two components, in
+`mvp_payments/templates/cotton/stripe/email/`. Both use inline styles and the colours of
+`{% email_brand %}`, so they hold in every mail client.
+
+`<c-stripe.email.summary>`
+: A full-width table that holds rows. Its slot is the rows, one `<c-stripe.email.summary-row>` each.
+
+`<c-stripe.email.summary-row label value detail total>`
+: One row: `label` on the left, with `detail` as a muted line beneath it when given, and `value` set
+  to the right. `total` (default `False`) makes it the closing row: bold, with a stronger rule above
+  it. Only `label` is required.
+
 ## Module names
 
 These are importable but are not the app's interface. They are listed so that nothing public goes
@@ -552,6 +597,63 @@ undescribed.
 : Send the signal for a handled event, and find the Stripe customer identifier an event's object
   names, whatever its type.
 
-`mvp_payments.stripe.models.logger` and `mvp_payments.stripe.views.logger`
+`mvp_payments.stripe.emails.BillingEmail(event, customer)`
+: One email the site sends about a Stripe event. A subclass sets `event_type`, `setting` and
+  `prefix` (the start of its template names under `mvp_payments/stripe/email/`: `<prefix>_subject.txt`,
+  `<prefix>_message.txt` and `<prefix>_message.html`), and overrides `fetch()` to ask Stripe for what
+  the email states (`None` means there is nothing to send) and `context(user, data)` to build what
+  the templates read. `product_of(line)`, `subscription_of(invoice)` and `plan_name(subscription_id, lines, products)` find what an invoice bills and name its plan. `recipient()` is the customer's account, or `None` when it is inactive or holds
+  no address. `render(context)` returns the subject, the text and the HTML. `send(user)` renders in
+  the person's language and time zone, from their `locale` preferences (the project's
+  `LANGUAGE_CODE` when they are on automatic or the project has one language), then sends.
+
+`mvp_payments.stripe.emails.ReceiptEmail`
+: The receipt, sent for `invoice.paid` when `STRIPE_EMAIL_RECEIPT` is `True`. `fetch()` retrieves the
+  invoice, reads every page of its lines, and names each line's product (from the cached catalogue,
+  asking Stripe only for one it lacks) and each tax by its rate's display name. It returns `None`, so
+  nothing is sent, unless the invoice bills a subscription and `amount_paid` is above zero. Its
+  templates are `receipt_subject.txt`, `receipt_message.txt` and `receipt_message.html` in
+  `mvp_payments/stripe/email/`. They read `plan`, `number`, `paid_at`, `lines` (each with `label`,
+  `start`, `end` and `amount`), `subtotal`, `adjustments` (each discount and tax, with `label`, which reads "Includes" and the name for an inclusive tax, and
+  `amount`), `invoice_total` (set only when it differs from `total`), `total`, `invoice_url` and
+  `pdf_url`. Every amount is a `Money` Stripe states.
+
+`mvp_payments.stripe.emails.PaymentFailedEmail`
+: The failed-payment email, sent for `invoice.payment_failed` when `STRIPE_EMAIL_PAYMENT_FAILED` is
+  `True`. `fetch()` retrieves the invoice and returns `None`, so nothing is sent, unless its status
+  is `open` and it bills a subscription. Its templates are `payment_failed_subject.txt`,
+  `payment_failed_message.txt` and `payment_failed_message.html` in `mvp_payments/stripe/email/`.
+  They read `plan`, `number`, `amount` (the amount due), `next_attempt` (when Stripe tries again, or
+  `None` when it will not) and `invoice_url`, and lay out the links in the order the variant calls
+  for. Every amount is a `Money` Stripe states.
+
+`mvp_payments.stripe.emails.TrialEndingEmail`
+: The trial-ending email, sent for `customer.subscription.trial_will_end` when
+  `STRIPE_EMAIL_TRIAL_ENDING` is `True`. `fetch()` retrieves the subscription and returns `None`, so
+  nothing is sent, unless its status is `trialing`. Unless it is cancelling, it also asks Stripe for
+  a preview of the next invoice (of the schedule when the subscription has one) and, for a schedule,
+  the price of the phase that runs as the trial ends. Its templates are `trial_ending_subject.txt`,
+  `trial_ending_message.txt` and `trial_ending_message.html` in `mvp_payments/stripe/email/`. They
+  read `plan`, `next_plan` (the plan a schedule moves to, or `None`), `kept_plan`, `trial_date` and `trial_time` (the
+  day and the time of day in the person's time zone), `cancelling`, `has_payment_method`, `without_payment_method` and
+  `without_payment_method_words`, `first_payment` (a `Money`, or `None` when cancelling) and
+  `frequency`.
+
+`mvp_payments.stripe.catalogue.Catalogue.product_names(stripe_client, product_ids)`
+: Names products from the cached catalogue, asking Stripe only for one the cache does not hold.
+  Returns each product's identifier and name.
+
+`mvp_payments.stripe.emails.EMAILS`
+: The email each Stripe event type sends, by event type. It holds `ReceiptEmail` for `invoice.paid`, `PaymentFailedEmail` for `invoice.payment_failed` and `TrialEndingEmail` for `customer.subscription.trial_will_end`.
+
+`mvp_payments.stripe.emails.send_for_event(sender, event, customer, **kwargs)`
+: The receiver of `stripe_event_received` that sends the email an event's type calls for, when its
+  setting is `True`, the customer is one the site keeps and the account has an address and is active.
+  It claims the event with `EmailedEvent.objects.claim()` first, so one event sends one email, and
+  releases the claim when the send fails or there was nothing to send. A failure is logged as the
+  event's identifier, its type and the exception's class name only.
+
+`mvp_payments.stripe.models.logger`, `mvp_payments.stripe.views.logger` and
+`mvp_payments.stripe.emails.logger`
 : The modules' loggers, named after the module. They record error types and identifiers, never a
   secret or Stripe's message.

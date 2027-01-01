@@ -229,7 +229,7 @@ customer. Repeat with Stripe unreachable and confirm nothing was deleted.
 
 ### User Story 7 - A developer acts on the events Stripe sends (Priority: P2) — **delivered**
 
-Delivered in https://github.com/django-mvp/django-mvp-payments/pull/145
+Delivered in https://github.com/django-mvp/django-mvp-payments/pull/147
 
 Issue: https://github.com/django-mvp/django-mvp-payments/issues/143
 

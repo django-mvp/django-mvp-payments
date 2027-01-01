@@ -35,6 +35,10 @@ To act on an event yourself, such as `invoice.payment_failed`, add its type to t
 Stripe Dashboard and connect a receiver, as [reacting to Stripe events](../reference/stripe-events.md)
 explains. Stripe sends an endpoint only the types it is told to.
 
+To have the site send its own receipt, failed-payment and trial-ending emails, turn them on as
+[how to turn on the billing emails](../developer/turn-on-the-billing-emails.md) describes. That adds three more
+event types to the endpoint.
+
 If webhooks were missed, for example while the endpoint was down, bring the records back into step
 with `python manage.py stripe_sync`. See the
 [command reference](../reference/stripe-app.md#the-stripe_sync-command).

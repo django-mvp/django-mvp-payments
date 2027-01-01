@@ -1,0 +1,1 @@
+{% load i18n %}{% autoescape off %}{% if next_attempt %}{% blocktranslate %}Your payment for {{ plan }} didn't go through{% endblocktranslate %}{% else %}{% blocktranslate %}Pay your {{ plan }} invoice to keep your subscription{% endblocktranslate %}{% endif %}{% endautoescape %}

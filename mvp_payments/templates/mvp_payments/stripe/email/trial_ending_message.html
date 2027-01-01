@@ -1,0 +1,22 @@
+{% extends "mvp/email/base.html" %}
+{% load i18n mvp_email %}
+{% block subject %}{{ subject }}{% endblock %}
+{% block preheader %}{% if cancelling %}{% translate "Your subscription ends with the trial. You won't be charged." %}{% elif has_payment_method %}{% blocktranslate %}Your first payment of {{ first_payment }} is taken that day.{% endblocktranslate %}{% else %}{% translate "There's no payment method on your account yet." %}{% endif %}{% endblock %}
+{% block body %}
+  {% email_url subscriptions_path as subscriptions_url %}
+  <h1>{% if not cancelling and not has_payment_method %}{% blocktranslate %}Add a payment method to keep {{ kept_plan }}{% endblocktranslate %}{% else %}{% blocktranslate %}Your trial ends on {{ trial_date }} at {{ trial_time }}{% endblocktranslate %}{% endif %}</h1>
+  <c-mvp.email.text>{% if name %}{% blocktranslate %}Hi {{ name }}, your {{ plan }} trial ends at {{ trial_time }} on {{ trial_date }}.{% endblocktranslate %}{% else %}{% blocktranslate %}Your {{ plan }} trial ends at {{ trial_time }} on {{ trial_date }}.{% endblocktranslate %}{% endif %}{% if cancelling %} {% translate "Your subscription is set to end with it, so you won't be charged." %}{% elif next_plan %} {% blocktranslate %}Your subscription then moves to {{ next_plan }}.{% endblocktranslate %}{% endif %}</c-mvp.email.text>
+  {% if cancelling %}
+    <c-mvp.email.text>{% blocktranslate %}Changed your mind? You can keep {{ plan }} from your subscriptions before the trial ends.{% endblocktranslate %}</c-mvp.email.text>
+    <c-mvp.email.button :href="subscriptions_url" text="{% translate 'Keep my subscription' %}" />
+  {% elif has_payment_method %}
+    <c-mvp.email.text>{% blocktranslate %}Your first payment of {{ first_payment }} is taken that day from the payment method on your account, and you'll be billed {{ frequency }} after that.{% endblocktranslate %}</c-mvp.email.text>
+    <c-mvp.email.button :href="subscriptions_url" text="{% translate 'Manage my subscription' %}" />
+    <c-mvp.email.note><p>{% blocktranslate %}Don't want to continue? Cancel before {{ trial_date }} at {{ trial_time }} and you won't be charged.{% endblocktranslate %}</p></c-mvp.email.note>
+  {% else %}
+    <c-mvp.email.text>{% blocktranslate %}There's no payment method on your account yet. Add one before {{ trial_date }} at {{ trial_time }} to keep {{ kept_plan }}: your first payment is {{ first_payment }}, and you'll be billed {{ frequency }} after that.{% endblocktranslate %}</c-mvp.email.text>
+    <c-mvp.email.text>{{ without_payment_method_words }}</c-mvp.email.text>
+    <c-mvp.email.button :href="subscriptions_url" text="{% translate 'Add a payment method' %}" />
+    <c-mvp.email.note><p>{% blocktranslate %}Don't want to continue? Cancel before {{ trial_date }} at {{ trial_time }} and you won't be charged.{% endblocktranslate %}</p></c-mvp.email.note>
+  {% endif %}
+{% endblock %}

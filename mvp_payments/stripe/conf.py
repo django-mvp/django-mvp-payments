@@ -24,10 +24,20 @@ DEFAULTS: dict[str, Any] = {
     "STRIPE_WEBHOOK_SECRET": "",
     "STRIPE_TIMEOUT": TIMEOUT,
     "STRIPE_CATALOGUE_TIMEOUT": CATALOGUE_TIMEOUT,
+    "STRIPE_EMAIL_RECEIPT": False,
+    "STRIPE_EMAIL_PAYMENT_FAILED": False,
+    "STRIPE_EMAIL_TRIAL_ENDING": False,
 }
 
 #: The keys whose value is a number of seconds.
 SECONDS = ("STRIPE_TIMEOUT", "STRIPE_CATALOGUE_TIMEOUT")
+
+#: The keys whose value is ``True`` or ``False``: each turns one email on.
+BOOLEANS = (
+    "STRIPE_EMAIL_RECEIPT",
+    "STRIPE_EMAIL_PAYMENT_FAILED",
+    "STRIPE_EMAIL_TRIAL_ENDING",
+)
 
 
 def configured() -> dict[str, Any]:

@@ -15,11 +15,12 @@ The package has two kinds of part, and `CONSTITUTION.md` Article XI sets the rul
   `django.db` or a provider SDK. A view may read what a provider app keeps. It may not hold state,
   compute what a person is charged or reach a provider. `tests/test_app.py` is the gate.
 - **A provider app**, such as `mvp_payments.stripe`: the local copy of one provider's customers
-  and subscriptions, its webhook endpoint, and the views that hand a reader to the provider's
-  hosted pages and bring them back. The provider is the source of truth. Records change only
-  from what the provider reports, except which members hold an organisation's places, a webhook is verified and then answered by fetching from the
-  provider, and nothing here takes a payment, holds a card or decides what anyone is charged or
-  may access.
+  and subscriptions, its webhook endpoint, the views that hand a reader to the provider's hosted
+  pages and bring them back, and the billing emails a project turns on, each sent once from a
+  verified event. The provider is the source of truth. Records change only from what the
+  provider reports, except which members hold an organisation's places and the note of which
+  events were emailed. A webhook is verified and then answered by fetching from the provider, and
+  nothing here takes a payment, holds a card or decides what anyone is charged or may access.
 
 Installing this package alone changes nothing a person can see. Adding a provider app to
 `INSTALLED_APPS` makes its pages appear in django-mvp's Account Center, gated on

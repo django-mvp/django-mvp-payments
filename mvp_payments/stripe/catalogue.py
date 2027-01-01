@@ -103,6 +103,30 @@ class Catalogue:
         return cached or []
 
     @classmethod
+    def product_names(
+        cls, stripe_client: stripe.StripeClient, product_ids: set[str]
+    ) -> dict[str, str]:
+        """Name products, asking Stripe only for one the cache does not hold.
+
+        The cached catalogue has every active product. An archived one, such as a
+        cancelled subscription was bought on, is asked of Stripe.
+
+        Args:
+            stripe_client: The client to ask Stripe with.
+            product_ids: The identifiers of the products to name.
+
+        Returns:
+            Each product's identifier and name, for the products asked about and any
+            the cache holds besides.
+        """
+        names = {
+            price["product"]["id"]: price["product"]["name"] for price in cls.cached()
+        }
+        for product_id in product_ids - names.keys():
+            names[product_id] = stripe_client.v1.products.retrieve(product_id).name
+        return names
+
+    @classmethod
     def price(cls, price_id: str) -> dict[str, Any] | None:
         """Find one price on offer.
 

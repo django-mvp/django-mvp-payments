@@ -1,0 +1,11 @@
+{% load i18n mvp_email %}{% autoescape off %}{% email_url subscriptions_path as subscriptions_url %}{% if name %}{% blocktranslate %}Hi {{ name }}, we couldn't take your payment of {{ amount }} for {{ plan }}.{% endblocktranslate %}{% else %}{% blocktranslate %}We couldn't take your payment of {{ amount }} for {{ plan }}.{% endblocktranslate %}{% endif %}
+
+{% if next_attempt %}{% blocktranslate with date=next_attempt|date:"DATE_FORMAT" %}We'll try again on {{ date }}. If your card has expired or changed, update your payment details before then so the payment goes through.{% endblocktranslate %}{% else %}{% blocktranslate %}We've tried several times and won't try again. Pay the invoice to keep your {{ plan }} subscription.{% endblocktranslate %}{% endif %}
+
+{% if number %}{% translate "Invoice number" %}: {{ number }}
+{% endif %}{% translate "Amount due" %}: {{ amount }}
+
+{% if next_attempt %}{% translate "Update payment details" %}: {{ subscriptions_url }}
+{% translate "Or pay the invoice now with another card" %}: {{ invoice_url }}{% else %}{% translate "Pay the invoice" %}: {{ invoice_url }}
+{% translate "To change the card we charge from now on, update your payment details" %}: {{ subscriptions_url }}{% endif %}
+{% endautoescape %}

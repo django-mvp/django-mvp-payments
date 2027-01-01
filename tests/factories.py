@@ -38,3 +38,10 @@ class StripeSubscriptionFactory(factory.django.DjangoModelFactory):
     currency = "usd"
     interval = "month"
     interval_count = 1
+
+
+class EmailedEventFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = "mvp_payments_stripe.EmailedEvent"
+
+    event_id = factory.Sequence(lambda n: f"evt_app_{n}")

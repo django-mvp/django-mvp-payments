@@ -1,0 +1,1 @@
+{% load i18n %}{% autoescape off %}{% if not cancelling and not has_payment_method %}{% blocktranslate %}Add a payment method to keep {{ kept_plan }}{% endblocktranslate %}{% else %}{% blocktranslate %}Your {{ plan }} trial ends on {{ trial_date }}{% endblocktranslate %}{% endif %}{% endautoescape %}

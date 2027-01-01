@@ -107,8 +107,9 @@ The package has two kinds of part, and the rules differ between them.
 
 - **The interface**: `mvp_payments` itself. Components, the pages that place them, their views,
   URLs and menu registrations. It holds no state and talks to no provider.
-- **A provider app**: an app inside this package that talks to one payment provider and keeps the
-  local records the interface reads. `mvp_payments.stripe` is the first. A project turns it on by
+- **A provider app**: an app inside this package that talks to one payment provider, keeps the
+  local records the interface reads and, when the project turns each one on, emails a person what
+  the provider reported about their billing. `mvp_payments.stripe` is the first. A project turns it on by
   adding it to `INSTALLED_APPS`, and installs its dependencies through the package's
   `stripe-lite` extra.
 
@@ -153,6 +154,11 @@ The package has two kinds of part, and the rules differ between them.
   in the request is read, with the provider's own SDK. A verified event is then a reason to fetch
   the current state from the provider, rather than the state itself, so events that arrive late,
   twice or out of order leave the same record behind. An unverified request changes nothing.
+- **An email says what the provider reported, once.** A provider app's billing email is sent only
+  from a verified event, is written from what the provider holds when it is written, and states
+  every amount as the provider states it. The app may remember which events it has emailed about,
+  so that a repeated event sends nothing. That note is of what the package did: it copies nothing
+  the provider holds, and nothing reads it to decide what a person sees, pays or may access.
 - **Everything that changes what a person pays happens on the provider's hosted pages.** The
   plans on offer are drawn by this package, and a person picks one there. Paying for it,
   switching, cancelling and updating payment details are done in the provider's checkout and
@@ -161,7 +167,7 @@ The package has two kinds of part, and the rules differ between them.
   own.
 - **No payment logic.** What a subscription costs, when a trial ends, what a proration comes to
   and whether a card is about to expire are the provider's to decide, and the package only shows
-  the answer. Whether a subscribed person may see a page is the host project's decision, made in
+  or tells the person the answer. Whether a subscribed person may see a page is the host project's decision, made in
   its own views. A provider app can answer "is this person subscribed?", and once [ADR 0016](docs/adr/0016-an-organisations-places-are-its-subscriptions-quantity.md) is built
   it counts a place an organisation pays for. It never decides what that grants. Rewarding a
   referral is the host project's too: once [ADR 0017](docs/adr/0017-the-package-records-referrals-and-the-project-rewards-them.md) is built, a provider app says
@@ -180,7 +186,8 @@ The package has two kinds of part, and the rules differ between them.
 
 The consequence worth stating plainly: a defect in the interface can make a page wrong. A defect
 in a provider app can leave a local record out of step with the provider, which the next event
-or a sync puts right. Neither can take a payment, move money, expose a card or leak a key. Any
+or a sync puts right, and can send a person a billing email that is wrong or missing. Neither can
+take a payment, move money, expose a card or leak a key. Any
 change that would alter that is a change to this constitution.
 
 ### Article XII — No third-party backend is a dependency, and no provider script is emitted
@@ -220,8 +227,11 @@ Installing this package on its own changes nothing a person can see. Adding a pr
 card on its overview, with no further code in the project.
 
 - **Gate on installation, never on configuration.** A contribution is made when its app is
-  installed, checked with `apps.is_installed()`, and never otherwise. There is no settings flag to
-  set and no registry to populate, so turning a provider on is one line in `INSTALLED_APPS`.
+  installed, checked with `apps.is_installed()`, and never otherwise. What a
+  provider app adds to the site needs no settings flag to set and no registry to populate, so
+  turning a provider on is one line in `INSTALLED_APPS`. Something it sends a person away from the
+  site, such as an email, is turned on by its own setting and is off by default, because the
+  provider may already be sending it and a person must never get two.
 - **Register in `ready()`, and do nothing else at import time.** A module in this package that is
   imported must not touch the app registry, reverse a URL or read settings while Django is still
   starting.

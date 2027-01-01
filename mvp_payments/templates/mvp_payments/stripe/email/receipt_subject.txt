@@ -1,0 +1,1 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate %}Your receipt for {{ plan }}{% endblocktranslate %}{% endautoescape %}

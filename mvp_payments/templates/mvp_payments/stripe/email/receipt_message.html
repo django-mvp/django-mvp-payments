@@ -1,0 +1,29 @@
+{% extends "mvp/email/base.html" %}
+{% load i18n mvp_email %}
+{% block subject %}{{ subject }}{% endblock %}
+{% block preheader %}{% blocktranslate with total=total date=paid_at|date:"DATE_FORMAT" %}{{ total }} paid on {{ date }}. Nothing more is due.{% endblocktranslate %}{% endblock %}
+{% block body %}
+  {% email_url subscriptions_path as subscriptions_url %}
+  <h1>{% translate "Thanks for your payment" %}</h1>
+  <c-mvp.email.text>{% if name %}{% blocktranslate %}Hi {{ name }}, we've received your payment of {{ total }} for {{ plan }}.{% endblocktranslate %}{% else %}{% blocktranslate %}We've received your payment of {{ total }} for {{ plan }}.{% endblocktranslate %}{% endif %} {% translate "This email is your receipt. Nothing more is due." %}</c-mvp.email.text>
+  <c-stripe.email.summary>
+    {% if number %}<c-stripe.email.summary-row label="{% translate 'Invoice number' %}" :value="number" />{% endif %}
+    <c-stripe.email.summary-row label="{% translate 'Paid on' %}" value="{{ paid_at|date:'DATE_FORMAT' }}" />
+  </c-stripe.email.summary>
+  <c-stripe.email.summary>
+    {% for line in lines %}
+      <c-stripe.email.summary-row :label="line.label" detail="{{ line.start|date:'DATE_FORMAT' }} – {{ line.end|date:'DATE_FORMAT' }}" value="{{ line.amount }}" />
+    {% endfor %}
+    <c-stripe.email.summary-row label="{% translate 'Subtotal' %}" value="{{ subtotal }}" />
+    {% for adjustment in adjustments %}
+      <c-stripe.email.summary-row :label="adjustment.label" value="{{ adjustment.amount }}" />
+    {% endfor %}
+    {% if invoice_total %}<c-stripe.email.summary-row label="{% translate 'Invoice total' %}" value="{{ invoice_total }}" />{% endif %}
+    <c-stripe.email.summary-row label="{% translate 'Total paid' %}" value="{{ total }}" total />
+  </c-stripe.email.summary>
+  <c-mvp.email.button :href="invoice_url" text="{% translate 'View the invoice' %}" />
+  <c-mvp.email.note>
+    {% if pdf_url %}<p><a href="{{ pdf_url }}">{% translate "Download the invoice as a PDF" %}</a></p>{% endif %}
+    <p>{% blocktranslate %}To change your plan or payment details, go to <a href="{{ subscriptions_url }}">your subscriptions</a>.{% endblocktranslate %}</p>
+  </c-mvp.email.note>
+{% endblock %}

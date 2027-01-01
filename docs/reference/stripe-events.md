@@ -1,8 +1,8 @@
 # Reacting to Stripe events
 
 The Stripe app sends a Django signal for every event the webhook verifies, so your project can act
-on what happens at Stripe, such as emailing a customer whose payment failed, granting something when
-a checkout completes or warning someone before a trial ends. It needs no second webhook endpoint and
+on what happens at Stripe, such as granting something when a checkout completes or telling your own
+team when a subscription ends. It needs no second webhook endpoint and
 no second signing secret.
 
 ## `stripe_event_received`
@@ -12,7 +12,9 @@ no second signing secret.
 It is sent once for each verified event, after the app has finished with it: the plan catalogue
 is cleared, or the customer synced. So a receiver reading the customer's subscriptions sees what
 Stripe holds now. It is sent for every event type Stripe delivers to the endpoint, including types
-the app itself ignores, such as `invoice.paid` or `customer.subscription.trial_will_end`.
+the app itself does not act on, such as `checkout.session.expired`. The types the billing emails
+answer, `invoice.paid`, `invoice.payment_failed` and `customer.subscription.trial_will_end`, are
+sent too, and the app acts on them only for an email the project has turned on.
 
 The sender is `stripe.Event`. A receiver is called with:
 
@@ -35,12 +37,12 @@ from .models import HandledStripeEvent
 
 
 @receiver(stripe_event_received)
-def warn_of_a_failed_payment(sender, event, customer, **kwargs):
-    if event.type != "invoice.payment_failed" or customer is None:
+def tell_the_team_of_a_cancellation(sender, event, customer, **kwargs):
+    if event.type != "customer.subscription.deleted" or customer is None:
         return
     _, created = HandledStripeEvent.objects.get_or_create(stripe_id=event.id)
     if created:
-        send_payment_failed_email.delay(customer.user_id)
+        post_to_the_teams_chat.delay(customer.user_id)
 ```
 
 Import the module from your app's `AppConfig.ready()` so the receiver is connected.
@@ -64,12 +66,86 @@ not change the answer: the webhook still answers 200, because Stripe sending the
 not change what the app has already recorded. The failure is logged by the event's identifier and
 type, and never its body, which holds personal details.
 
+The app itself connects one receiver to the signal, which sends the site's own billing emails when
+the project turns them on with `STRIPE_EMAIL_RECEIPT`, `STRIPE_EMAIL_PAYMENT_FAILED` and
+`STRIPE_EMAIL_TRIAL_ENDING` ([the settings](stripe-app.md#settings)). It sends nothing while they
+are `False`.
+
+### The receipt
+
+With `STRIPE_EMAIL_RECEIPT` set to `True`, the app emails the account's address a receipt for each
+`invoice.paid` event. The app retrieves the invoice from Stripe and sends nothing unless it bills a
+subscription and `amount_paid` is above zero. An invoice with no subscription, an invoice of nothing
+and a customer the site does not keep get no receipt.
+
+The receipt names the plan (the site's record of the subscription, otherwise the first line's
+product as Stripe names it), the invoice number and the date it was paid. It lists every line of the
+invoice, across all pages, with the period it covers and its amount. A credit for unused time, the
+remaining time of a change, and a line of several seats are labelled from the product's name in the
+reader's language. Below the lines it shows the subtotal, each discount and tax (a tax by its rate's
+display name) and the total paid. A discount is drawn with a minus sign in front of Stripe's amount.
+A tax Stripe states as inclusive is labelled "Includes" and then its name, because the subtotal already holds it, and its amount is the one Stripe states. When a credit balance made Stripe's total differ from the amount
+paid, it shows both. Each figure is the amount Stripe states, in its own currency. The receipt links
+to the hosted invoice and, when Stripe has one, to the PDF. It greets the person by first name only
+when they have one.
+
+One event sends at most one receipt. If Stripe cannot be asked, nothing is sent, the failure is
+logged, and Stripe's next delivery of the event tries again.
+
+### The failed-payment email
+
+With `STRIPE_EMAIL_PAYMENT_FAILED` set to `True`, the app emails the account's address when Stripe
+reports `invoice.payment_failed`. The app retrieves the invoice from Stripe and sends nothing unless
+its status is `open` and it bills a subscription. An invoice Stripe has marked uncollectible, and one
+that is paid or void, is not emailed, and neither is an invoice with no subscription.
+
+The email names the plan (the site's record of the subscription, otherwise the first line's product
+as Stripe names it), the amount due, the invoice number and, when Stripe has scheduled one, the date
+of the next attempt. It has two variants:
+
+- **Stripe will try again.** The email says when. Its first link, a button, is to the user
+  subscriptions page, to update the payment details. The second is to the hosted invoice, to pay now.
+- **Stripe will not try again.** The email says so. Its first link, a button, is to the hosted
+  invoice, to pay it. The second is to the subscriptions page.
+
+Both links are absolute, and the subscriptions page's is built on the current `Site`. One event sends
+at most one email, and a failure to ask Stripe is logged and tried again on its next delivery, as for
+the receipt.
+
+### The trial-ending email
+
+With `STRIPE_EMAIL_TRIAL_ENDING` set to `True`, the app emails the account's address when Stripe
+reports `customer.subscription.trial_will_end`. The app syncs the customer first, so the plan's name
+is current, then retrieves the subscription from Stripe and sends nothing unless its status is
+`trialing`.
+
+The email gives the day the trial ends in the person's time zone, the plan, the first payment and
+how often they are billed after it. The first payment is the `amount_due` of Stripe's preview of the
+next invoice, stated as Stripe states it. When a subscription schedule moves the subscription to
+another plan as the trial ends, the email names that plan and states its billing frequency, and the
+preview is asked of the schedule. It has three variants:
+
+- **A payment method is on file**, on the subscription or as the customer's default. The email says
+  the first payment is taken that day, links to the user subscriptions page and says to cancel
+  before the trial ends to avoid it.
+- **No payment method is on file.** The email asks the person to add one through the user
+  subscriptions page and says what Stripe does when the trial ends without one, from the
+  subscription's `trial_settings.end_behavior.missing_payment_method`: `cancel`, `pause` or
+  `create_invoice` (the last when Stripe states none).
+- **The subscription is set to end** with the period or at or before the trial's end. The email says
+  it ends with the trial and that nothing is charged. It states no payment and asks for no preview.
+
+The link is absolute, built on the current `Site`. One event sends at most one email, and a failure
+to ask Stripe is logged and tried again on its next delivery, as for the receipt.
+
 ## Rules for a receiver
 
 - **Expect the same event twice, and events out of order.** Stripe delivers an event at least once.
   Check `event.id` against what you have already handled before acting.
 - **Keep it quick.** The webhook answers after every receiver has returned, and Stripe sends the
-  event again when it waits too long. Put slow work, such as sending an email, in a background job.
+  event again when it waits too long. Put slow work in a background job. That includes the app's
+  own billing emails, which are sent inside the webhook's request through your project's email
+  backend, so a project whose backend is slow uses one that queues the message.
 - **Read the records, not the event, for what is true now.** An event is a prompt. Ask `customer`
   for its subscriptions.
 - **Keep personal details out of your logs.** An event's body holds names and email addresses.
@@ -77,3 +153,5 @@ type, and never its body, which holds personal details.
   to send. See [pointing Stripe at the webhook](../how-to/point-stripe-at-the-webhook.md).
 
 The demo has one receiver, `demo.receivers.log_failed_payment`, which logs `invoice.payment_failed`.
+Its billing emails are turned on by the three settings above, and the event types they need are in
+[how to turn on the billing emails](../developer/turn-on-the-billing-emails.md).
