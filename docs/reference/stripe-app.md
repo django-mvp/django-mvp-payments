@@ -543,6 +543,20 @@ nothing. The clearing reaches the plans page only when the cache is shared acros
 
 Every answer has an empty body.
 
+## Email components
+
+The billing emails lay their figures out with two components, in
+`mvp_payments/templates/cotton/stripe/email/`. Both use inline styles and the colours of
+`{% email_brand %}`, so they hold in every mail client.
+
+`<c-stripe.email.summary>`
+: A full-width table that holds rows. Its slot is the rows, one `<c-stripe.email.summary-row>` each.
+
+`<c-stripe.email.summary-row label value detail total>`
+: One row: `label` on the left, with `detail` as a muted line beneath it when given, and `value` set
+  to the right. `total` (default `False`) makes it the closing row: bold, with a stronger rule above
+  it. Only `label` is required.
+
 ## Module names
 
 These are importable but are not the app's interface. They are listed so that nothing public goes

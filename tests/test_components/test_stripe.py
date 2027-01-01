@@ -254,3 +254,33 @@ class TestStandalone:
 
         assert "Welcome" in html
         assert "You don't have an active subscription." in html
+
+
+class TestEmailSummary:
+    def test_each_row_shows_its_label_detail_and_value(self, cotton_render):
+        html = cotton_render(
+            "stripe.email.summary-row",
+            label="Premium",
+            detail="1 Jan – 31 Jan",
+            value="20.00 USD",
+        )
+
+        assert "Premium" in html
+        assert "1 Jan – 31 Jan" in html
+        assert "20.00 USD" in html
+
+    def test_a_row_without_detail_has_no_muted_line(self, cotton_render):
+        html = cotton_render(
+            "stripe.email.summary-row", label="Paid on", value="1 Jan"
+        )
+
+        assert "mvp-email-muted" not in html
+
+    def test_the_total_row_is_marked(self, cotton_render):
+        plain = cotton_render("stripe.email.summary-row", label="Tax", value="1.00")
+        total = cotton_render(
+            "stripe.email.summary-row", label="Total paid", value="21.00", total=True
+        )
+
+        assert "font-weight:700" not in plain
+        assert "font-weight:700" in total

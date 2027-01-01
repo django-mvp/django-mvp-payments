@@ -1,0 +1,14 @@
+{# @description One row of an email summary: a label, an optional muted line beneath it, and a value set to the right. #}
+{# @prop label:text | description:"What the row is, such as a plan's name or 'Invoice number'." | required #}
+{# @prop value:text | description:"The amount, date or number, set to the right." #}
+{# @prop detail:text | description:"A muted line under the label, such as the dates a line covers." #}
+{# @prop total:bool | default:false | description:"The closing row: bold, with a stronger rule above it." #}
+{% load mvp_email %}
+<c-vars label value="" detail="" total=False />
+{% email_brand as brand %}
+<tr>
+  <td valign="top" class="mvp-email-rule" style="padding:12px 16px 12px 0;border-top:{% if total %}2px solid {{ brand.light.text }}{% else %}1px solid {{ brand.light.border }}{% endif %};{% if total %}font-weight:700;{% endif %}">
+    {{ label }}{% if detail %}<br><span class="mvp-email-muted">{{ detail }}</span>{% endif %}
+  </td>
+  <td valign="top" align="right" class="mvp-email-rule" style="padding:12px 0;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;border-top:{% if total %}2px solid {{ brand.light.text }}{% else %}1px solid {{ brand.light.border }}{% endif %};{% if total %}font-weight:700;{% endif %}">{{ value }}</td>
+</tr>
