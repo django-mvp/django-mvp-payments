@@ -5,7 +5,7 @@
 {% block body %}
   {% email_url subscriptions_path as subscriptions_url %}
   <h1>{% if not cancelling and not has_payment_method %}{% blocktranslate %}Add a payment method to keep {{ kept_plan }}{% endblocktranslate %}{% else %}{% blocktranslate %}Your trial ends on {{ trial_date }} at {{ trial_time }}{% endblocktranslate %}{% endif %}</h1>
-  <c-mvp.email.text>{% if name %}{% blocktranslate %}Hi {{ name }}, your {{ plan }} trial ends on {{ trial_date }} at {{ trial_time }}.{% endblocktranslate %}{% else %}{% blocktranslate %}Your {{ plan }} trial ends on {{ trial_date }} at {{ trial_time }}.{% endblocktranslate %}{% endif %}{% if cancelling %} {% translate "Your subscription is set to end with it, so you won't be charged." %}{% elif next_plan %} {% blocktranslate %}Your subscription then moves to {{ next_plan }}.{% endblocktranslate %}{% endif %}</c-mvp.email.text>
+  <c-mvp.email.text>{% if name %}{% blocktranslate %}Hi {{ name }}, your {{ plan }} trial ends at {{ trial_time }} on {{ trial_date }}.{% endblocktranslate %}{% else %}{% blocktranslate %}Your {{ plan }} trial ends at {{ trial_time }} on {{ trial_date }}.{% endblocktranslate %}{% endif %}{% if cancelling %} {% translate "Your subscription is set to end with it, so you won't be charged." %}{% elif next_plan %} {% blocktranslate %}Your subscription then moves to {{ next_plan }}.{% endblocktranslate %}{% endif %}</c-mvp.email.text>
   {% if cancelling %}
     <c-mvp.email.text>{% blocktranslate %}Changed your mind? You can keep {{ plan }} from your subscriptions before the trial ends.{% endblocktranslate %}</c-mvp.email.text>
     <c-mvp.email.button :href="subscriptions_url" text="{% translate 'Keep my subscription' %}" />

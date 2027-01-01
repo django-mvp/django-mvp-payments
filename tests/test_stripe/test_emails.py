@@ -1009,6 +1009,22 @@ class TestTheTrialEndingEmail(TrialCase):
         assert date in written[0]["trial_date"]
         assert written[0]["trial_time"] == time
 
+    def test_a_time_ending_in_a_full_stop_does_not_double_the_sentence_stop(
+        self, post, person, stripe, written
+    ):
+        registry.get_preferences(person).change("locale", timezone="Asia/Tokyo")
+        person.save()
+        stripe_holds(stripe, trialing())
+
+        post(trial_will_end(trialing()))
+
+        message, html = sent_receipt()
+        assert written[0]["trial_time"].endswith("a.m.")
+        for body in (message.body, html):
+            assert ".." not in body
+            assert written[0]["trial_time"] in body
+            assert written[0]["trial_date"] in body
+
     def test_the_plan_is_the_name_the_site_holds_once_the_event_has_synced_it(
         self, post, person, stripe, written
     ):
