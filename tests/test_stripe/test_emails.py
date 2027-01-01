@@ -15,8 +15,8 @@ from django.contrib.sites.models import Site
 from django.core import mail
 from django.core.mail.backends.base import BaseEmailBackend
 from django.test import override_settings
-from django.utils import formats, timezone, translation
 from django.urls import reverse
+from django.utils import formats, timezone, translation
 from mvp.preferences import registry
 
 from mvp_payments.money import Money
