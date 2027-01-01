@@ -116,7 +116,7 @@ sent, so two deliveries at once send one email and a failed send does not count.
 identifier and the time only. Rows older than thirty days go when a new one is claimed, so the table
 stays small and `created` is left unindexed.
 
-**ADR:** 0018
+**ADR:** docs/adr/0018-the-stripe-app-reads-an-invoice-to-write-an-email.md
 
 ### D2 — The plan's own django-mvp and compliance pins are left as they are
 

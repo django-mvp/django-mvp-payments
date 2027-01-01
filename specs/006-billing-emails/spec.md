@@ -69,7 +69,9 @@ prototype, the constitution and the code already on main. Longer rationale is in
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - A subscriber checks what they paid, from the site's own receipt (Priority: P1)
+### User Story 1 - A subscriber checks what they paid, from the site's own receipt (Priority: P1) — **delivered**
+
+Delivered in https://github.com/django-mvp/django-mvp-payments/pull/152
 
 Issue: https://github.com/django-mvp/django-mvp-payments/issues/154
 
@@ -109,7 +111,9 @@ customer the site keeps, and read the one email the project's email backend rece
 
 ---
 
-### User Story 2 - A subscriber whose payment failed puts it right (Priority: P1)
+### User Story 2 - A subscriber whose payment failed puts it right (Priority: P1) — **delivered**
+
+Delivered in https://github.com/django-mvp/django-mvp-payments/pull/152
 
 Issue: https://github.com/django-mvp/django-mvp-payments/issues/155
 
@@ -149,7 +153,9 @@ and once without, and read each email.
 
 ---
 
-### User Story 3 - A subscriber whose trial is ending decides whether to keep the plan (Priority: P2)
+### User Story 3 - A subscriber whose trial is ending decides whether to keep the plan (Priority: P2) — **delivered**
+
+Delivered in https://github.com/django-mvp/django-mvp-payments/pull/152
 
 Issue: https://github.com/django-mvp/django-mvp-payments/issues/156
 
@@ -190,7 +196,9 @@ each email.
 
 ---
 
-### User Story 4 - A developer turns on the site's billing emails and makes them their own (Priority: P1)
+### User Story 4 - A developer turns on the site's billing emails and makes them their own (Priority: P1) — **delivered**
+
+Delivered in https://github.com/django-mvp/django-mvp-payments/pull/152
 
 Issue: https://github.com/django-mvp/django-mvp-payments/issues/157
 
