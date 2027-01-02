@@ -13,7 +13,8 @@ It is sent once for each verified event, after the app has finished with it: the
 is cleared, or the customer synced. So a receiver reading the customer's subscriptions sees what
 Stripe holds now. It is sent for every event type Stripe delivers to the endpoint, including types
 the app itself does not act on, such as `checkout.session.expired`. The types the billing emails
-answer, `invoice.paid`, `invoice.payment_failed` and `customer.subscription.trial_will_end`, are
+answer, `invoice.paid`, `invoice.payment_failed`, `invoice.payment_action_required` and
+`customer.subscription.trial_will_end`, are
 sent too, and the app acts on them only for an email the project has turned on.
 
 The sender is `stripe.Event`. A receiver is called with:
@@ -67,8 +68,9 @@ not change what the app has already recorded. The failure is logged by the event
 type, and never its body, which holds personal details.
 
 The app itself connects one receiver to the signal, which sends the site's own billing emails when
-the project turns them on with `STRIPE_EMAIL_RECEIPT`, `STRIPE_EMAIL_PAYMENT_FAILED` and
-`STRIPE_EMAIL_TRIAL_ENDING` ([the settings](stripe-app.md#settings)). It sends nothing while they
+the project turns them on with `STRIPE_EMAIL_RECEIPT`, `STRIPE_EMAIL_PAYMENT_FAILED`,
+`STRIPE_EMAIL_PAYMENT_ACTION_REQUIRED` and `STRIPE_EMAIL_TRIAL_ENDING`
+([the settings](stripe-app.md#settings)). It sends nothing while they
 are `False`.
 
 ### The receipt
@@ -126,6 +128,20 @@ Both links are absolute, and the subscriptions page's is built on the current `S
 at most one email, and a failure to ask Stripe is logged and tried again on its next delivery, as for
 the receipt.
 
+### The payment-confirmation email
+
+With `STRIPE_EMAIL_PAYMENT_ACTION_REQUIRED` set to `True`, the app emails the account's address when
+Stripe reports `invoice.payment_action_required`: the card's bank wants the cardholder to confirm
+the payment, such as with 3D Secure, before it is taken. The app retrieves the invoice from Stripe
+and sends nothing unless its status is `open` and it bills a subscription, so a payment confirmed
+in the meantime, or a voided invoice, is not emailed.
+
+The email names the plan (as the failed-payment email does), the amount due and the invoice number.
+Its first link, a button, is to the hosted invoice, where the cardholder confirms the payment. The
+second is to the user subscriptions page, to pay with another card from then on. Both links are
+absolute. One event sends at most one email, and a failure to ask Stripe is logged and tried again
+on its next delivery, as for the receipt.
+
 ### The trial-ending email
 
 With `STRIPE_EMAIL_TRIAL_ENDING` set to `True`, the app emails the account's address when Stripe
@@ -167,5 +183,5 @@ to ask Stripe is logged and tried again on its next delivery, as for the receipt
   to send. See [pointing Stripe at the webhook](../how-to/point-stripe-at-the-webhook.md).
 
 The demo has one receiver, `demo.receivers.log_failed_payment`, which logs `invoice.payment_failed`.
-Its billing emails are turned on by the three settings above, and the event types they need are in
+Its billing emails are turned on by the four settings above, and the event types they need are in
 [how to turn on the billing emails](../developer/turn-on-the-billing-emails.md).

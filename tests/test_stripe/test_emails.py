@@ -1652,3 +1652,125 @@ class TestTheReasonForTheTrialEndingEmail(TrialCase):
         message, html = sent_receipt()
         assert SITE_NAME in message.body
         assert SITE_NAME in footer_of(html)
+
+
+class ActionRequiredCase:
+    """Tests of the real payment-confirmation email, replacing the throwaway one."""
+
+    @pytest.fixture(autouse=True)
+    def probe_email(self, settings):
+        settings.MVP_PAYMENTS = {
+            **settings.MVP_PAYMENTS,
+            "STRIPE_EMAIL_PAYMENT_ACTION_REQUIRED": True,
+        }
+
+
+def action_required(invoice, stripe_id="evt_1"):
+    return event_payload(
+        "invoice.payment_action_required", invoice, stripe_id=stripe_id
+    )
+
+
+class TestThePaymentConfirmationEmail(ActionRequiredCase):
+    def test_it_names_the_plan_and_the_amount_and_links_to_the_invoice_first(
+        self, post, person, stripe
+    ):
+        StripeSubscriptionFactory(
+            customer=person.stripe_customer, stripe_id="sub_1", product_name="Team plan"
+        )
+        invoice = open_invoice(number="INV-0042")
+        stripe_has(stripe, invoice)
+
+        response = post(action_required(invoice))
+
+        assert response.status_code == 200
+        message, html = sent_receipt()
+        assert message.to == [ADDRESS]
+        for text in (message.subject, message.body, html):
+            assert "Team plan" in text
+        for text in (message.body, html):
+            assert str(Money(2000, "usd")) in text
+            assert "INV-0042" in text
+            first, second = the_two_links(text)
+            assert "https://invoice.stripe.com/i/in_1" in first
+            assert subscriptions_address() in second
+        assert "Pat" in message.body
+
+    def test_the_plan_falls_back_to_the_product_stripe_names(
+        self, post, person, stripe
+    ):
+        invoice = open_invoice()
+        stripe_has(stripe, invoice)
+
+        post(action_required(invoice))
+
+        message, html = sent_receipt()
+        assert "Team" in message.subject
+
+    def test_without_a_first_name_there_is_no_greeting(self, post, person, stripe):
+        person.first_name = ""
+        person.save()
+        invoice = open_invoice()
+        stripe_has(stripe, invoice)
+
+        post(action_required(invoice))
+
+        message, _ = sent_receipt()
+        assert "Hi " not in message.body
+
+    def test_both_bodies_name_the_site_the_subscription_is_on(
+        self, post, person, stripe, named_site
+    ):
+        invoice = open_invoice()
+        stripe_has(stripe, invoice)
+
+        post(action_required(invoice))
+
+        message, html = sent_receipt()
+        assert SITE_NAME in message.body
+        assert SITE_NAME in footer_of(html)
+
+
+class TestWhenNoPaymentConfirmationEmailIsSent(ActionRequiredCase):
+    @pytest.mark.parametrize(
+        "changes",
+        [
+            {"status": "paid"},
+            {"status": "void"},
+            {"status": "uncollectible"},
+            {"subscription": None},
+        ],
+        ids=["paid", "void", "uncollectible", "billing no subscription"],
+    )
+    def test_nothing_is_sent(self, post, person, stripe, caplog, changes):
+        invoice = open_invoice(**changes)
+        stripe_has(stripe, invoice)
+
+        response = post(action_required(invoice))
+
+        assert response.status_code == 200
+        assert mail.outbox == []
+        assert emails_log_errors(caplog) == []
+
+    def test_the_same_event_twice_sends_one_email(self, post, person, stripe):
+        invoice = open_invoice()
+        stripe_has(stripe, invoice)
+
+        post(action_required(invoice))
+        post(action_required(invoice))
+
+        assert len(mail.outbox) == 1
+
+    def test_nothing_is_sent_while_the_setting_is_off(
+        self, post, person, stripe, settings
+    ):
+        settings.MVP_PAYMENTS = {
+            **settings.MVP_PAYMENTS,
+            "STRIPE_EMAIL_PAYMENT_ACTION_REQUIRED": False,
+        }
+        invoice = open_invoice()
+        stripe_has(stripe, invoice)
+
+        post(action_required(invoice))
+
+        assert mail.outbox == []

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-02 07:05-0600\n"
+"POT-Creation-Date: 2027-01-02 07:37-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -520,6 +520,62 @@ msgid "Current period"
 msgstr ""
 
 #, python-format
+msgid ""
+"Your bank needs you to confirm your payment of %(amount)s before it goes "
+"through."
+msgstr ""
+
+msgid "Confirm your payment"
+msgstr ""
+
+#, python-format
+msgid ""
+"Hi %(name)s, your bank needs you to confirm your payment of %(amount)s for "
+"%(plan)s."
+msgstr ""
+
+#, python-format
+msgid "Your bank needs you to confirm your payment of %(amount)s for %(plan)s."
+msgstr ""
+
+msgid ""
+"The payment isn't taken until you confirm it. It only takes a moment, on the "
+"invoice page."
+msgstr ""
+
+msgid "Invoice number"
+msgstr ""
+
+msgid "Amount due"
+msgstr ""
+
+msgid "Confirm the payment"
+msgstr ""
+
+#, python-format
+msgid ""
+"To pay with another card from now on, <a "
+"href=\"%(subscriptions_url)s\">update your payment details</a>."
+msgstr ""
+
+#, python-format
+msgid ""
+"You're receiving this because you have a subscription on <a "
+"href=\"%(site_url)s\">%(site_name)s</a>."
+msgstr ""
+
+msgid "To pay with another card from now on, update your payment details"
+msgstr ""
+
+#, python-format
+msgid "You're receiving this because you have a subscription on %(site_name)s."
+msgstr ""
+
+#, python-format
+msgid "Confirm your payment for %(plan)s"
+msgstr ""
+
+#, python-format
 msgid "We'll try again on %(date)s. Update your payment details before then."
 msgstr ""
 
@@ -549,12 +605,6 @@ msgid ""
 "%(plan)s subscription."
 msgstr ""
 
-msgid "Invoice number"
-msgstr ""
-
-msgid "Amount due"
-msgstr ""
-
 msgid "Update payment details"
 msgstr ""
 
@@ -572,20 +622,10 @@ msgid ""
 "href=\"%(subscriptions_url)s\">update your payment details</a>."
 msgstr ""
 
-#, python-format
-msgid ""
-"You're receiving this because you have a subscription on <a "
-"href=\"%(site_url)s\">%(site_name)s</a>."
-msgstr ""
-
 msgid "Or pay the invoice now with another card"
 msgstr ""
 
 msgid "To change the card we charge from now on, update your payment details"
-msgstr ""
-
-#, python-format
-msgid "You're receiving this because you have a subscription on %(site_name)s."
 msgstr ""
 
 #, python-format

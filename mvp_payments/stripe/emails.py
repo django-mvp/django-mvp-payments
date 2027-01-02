@@ -1,6 +1,7 @@
 """The emails the site sends from what Stripe reports.
 
-They are receipts, failed payments and trials that are ending.
+They are receipts, failed payments, payments waiting for the cardholder to confirm them
+and trials that are ending.
 
 One :class:`BillingEmail` subclass describes each email: the Stripe event that sends
 it, the ``MVP_PAYMENTS`` setting that turns it on and the prefix of its templates.
@@ -578,6 +579,69 @@ class PaymentFailedEmail(BillingEmail):
         }
 
 
+class PaymentActionRequiredEmail(BillingEmail):
+    """The email for a subscription invoice whose payment the cardholder must confirm.
+
+    Stripe reports it when the card's bank asks for the payment to be confirmed, such as
+    with 3D Secure. It states the plan and the amount due, and offers first the hosted
+    invoice, where the cardholder confirms the payment, and second the page where they
+    update their payment details.
+    """
+
+    event_type = "invoice.payment_action_required"
+    setting = "STRIPE_EMAIL_PAYMENT_ACTION_REQUIRED"
+    prefix = "payment_action_required"
+
+    def fetch(self) -> dict[str, Any] | None:
+        """Retrieve the invoice.
+
+        Returns:
+            The invoice, the subscription it bills and the name of the product on its
+            first line, or ``None`` unless the invoice is open and bills a
+            subscription: a payment that was confirmed, or an invoice that was voided,
+            since the event was sent is not emailed.
+        """
+        stripe_client = client()
+        invoice = stripe_client.v1.invoices.retrieve(
+            self.event.data.object["id"]
+        ).to_dict()
+        subscription_id = self.subscription_of(invoice)
+        if not subscription_id or invoice["status"] != "open":
+            return None
+        lines = (invoice.get("lines") or {}).get("data") or []
+        product_ids = {
+            product for line in lines[:1] if (product := self.product_of(line))
+        }
+        return {
+            "invoice": invoice,
+            "subscription_id": subscription_id,
+            "lines": lines,
+            "products": Catalogue.product_names(stripe_client, product_ids),
+        }
+
+    def context(self, user: Any, data: dict[str, Any]) -> dict[str, Any]:
+        """Build what the payment-confirmation templates read.
+
+        Args:
+            user: The person the email is for.
+            data: What :meth:`fetch` returned.
+
+        Returns:
+            The base context with the plan, the invoice's number, the amount due and the
+            link to the invoice, where the payment is confirmed.
+        """
+        invoice = data["invoice"]
+        return {
+            **super().context(user, data),
+            "plan": self.plan_name(
+                data["subscription_id"], data["lines"], data["products"]
+            ),
+            "number": invoice.get("number"),
+            "amount": Money(invoice["amount_due"], invoice["currency"]),
+            "invoice_url": invoice["hosted_invoice_url"],
+        }
+
+
 class TrialEndingEmail(BillingEmail):
     """The email for a subscription whose trial Stripe reports is about to end.
 
@@ -794,7 +858,12 @@ class TrialEndingEmail(BillingEmail):
 #: The email each event type sends. Each email adds itself here.
 EMAILS: dict[str, type[BillingEmail]] = {
     email.event_type: email
-    for email in (ReceiptEmail, PaymentFailedEmail, TrialEndingEmail)
+    for email in (
+        ReceiptEmail,
+        PaymentFailedEmail,
+        PaymentActionRequiredEmail,
+        TrialEndingEmail,
+    )
 }
 
 

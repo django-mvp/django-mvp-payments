@@ -48,6 +48,10 @@ number of seconds above zero. A key the app does not read is warned about by a
 : Whether the site emails a person when Stripe reports a payment failed. Optional, `False` when not
   set, and only `True` or `False`.
 
+`STRIPE_EMAIL_PAYMENT_ACTION_REQUIRED`
+: Whether the site emails a person when Stripe reports a payment the cardholder must confirm, such
+  as with 3D Secure. Optional, `False` when not set, and only `True` or `False`.
+
 `STRIPE_EMAIL_TRIAL_ENDING`
 : Whether the site emails a person when Stripe reports a trial is about to end. Optional, `False`
   when not set, and only `True` or `False`.
@@ -73,7 +77,7 @@ at info and debug level, so leave that logger above those levels in production.
 | `mvp_payments_stripe.E002` | `MVP_PAYMENTS["STRIPE_WEBHOOK_SECRET"]` is missing or empty |
 | `mvp_payments_stripe.E003` | `MVP_PAYMENTS` is not a dictionary |
 | `mvp_payments_stripe.E004` | `STRIPE_TIMEOUT` or `STRIPE_CATALOGUE_TIMEOUT` is not a whole number of seconds above zero |
-| `mvp_payments_stripe.E005` | `STRIPE_EMAIL_RECEIPT`, `STRIPE_EMAIL_PAYMENT_FAILED` or `STRIPE_EMAIL_TRIAL_ENDING` is not `True` or `False`. The message names the setting |
+| `mvp_payments_stripe.E005` | `STRIPE_EMAIL_RECEIPT`, `STRIPE_EMAIL_PAYMENT_FAILED`, `STRIPE_EMAIL_PAYMENT_ACTION_REQUIRED` or `STRIPE_EMAIL_TRIAL_ENDING` is not `True` or `False`. The message names the setting |
 | `mvp_payments_stripe.W001` | `CACHES["default"]` is Django's dummy cache. The catalogue is never kept and every view of the plans page asks Stripe, the rate limits cannot count and so refuse every checkout and portal request, and the pause on the return from Stripe never holds |
 | `mvp_payments_stripe.W002` | `MVP_PAYMENTS` has a key the app does not read. The message names the nearest setting when there is one |
 | `mvp_payments_stripe.W003` | `CACHES["default"]` is a local-memory cache. Each process keeps its own copy of the catalogue, its own rate-limit counts and its own return pause, so a change to the plans that Stripe reports reaches only the worker that heard of it. It suits a single process only: use a cache every worker shares |
@@ -655,6 +659,15 @@ undescribed.
   `None` when it will not) and `invoice_url`, and lay out the links in the order the variant calls
   for. Every amount is a `Money` Stripe states.
 
+`mvp_payments.stripe.emails.PaymentActionRequiredEmail`
+: The payment-confirmation email, sent for `invoice.payment_action_required` when
+  `STRIPE_EMAIL_PAYMENT_ACTION_REQUIRED` is `True`. `fetch()` retrieves the invoice and returns
+  `None`, so nothing is sent, unless its status is `open` and it bills a subscription. Its templates
+  are `payment_action_required_subject.txt`, `payment_action_required_message.txt` and
+  `payment_action_required_message.html` in `mvp_payments/stripe/email/`. They read `plan`,
+  `number`, `amount` (the amount due, a `Money` Stripe states) and `invoice_url`, where the payment
+  is confirmed.
+
 `mvp_payments.stripe.emails.TrialEndingEmail`
 : The trial-ending email, sent for `customer.subscription.trial_will_end` when
   `STRIPE_EMAIL_TRIAL_ENDING` is `True`. `fetch()` retrieves the subscription and returns `None`, so
@@ -672,7 +685,7 @@ undescribed.
   Returns each product's identifier and name.
 
 `mvp_payments.stripe.emails.EMAILS`
-: The email each Stripe event type sends, by event type. It holds `ReceiptEmail` for `invoice.paid`, `PaymentFailedEmail` for `invoice.payment_failed` and `TrialEndingEmail` for `customer.subscription.trial_will_end`.
+: The email each Stripe event type sends, by event type. It holds `ReceiptEmail` for `invoice.paid`, `PaymentFailedEmail` for `invoice.payment_failed`, `PaymentActionRequiredEmail` for `invoice.payment_action_required` and `TrialEndingEmail` for `customer.subscription.trial_will_end`.
 
 `mvp_payments.stripe.emails.send_for_event(sender, event, customer, **kwargs)`
 : The receiver of `stripe_event_received` that sends the email an event's type calls for, when its
