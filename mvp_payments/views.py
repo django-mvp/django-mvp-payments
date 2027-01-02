@@ -92,7 +92,10 @@ class SubscriptionPageView(PaymentPageView):
     - ``plans_url``: the plans page, or ``None`` when the project has not mounted
       ``mvp_payments.plans_urls``.
     - ``plan_switch_endpoint``: where the Stripe app's plan-switch view is mounted, which opens
-      the provider's plan-change screen (ADR 0008). ``None`` for anyone with nothing current.
+      the provider's plan-change screen (ADR 0008). ``None`` unless something the person
+      holds counts as subscribed, the same rule the view applies, so a person whose only
+      subscriptions are past due, unpaid, incomplete or paused is not offered a switch
+      the view would refuse.
     - ``provider_return``: set when the reader comes back from a checkout
       (``?returned=N``) and nothing current shows yet, because the webhook can arrive
       after the reader is back. A dict of ``attempt`` and ``poll_url``, which is
@@ -114,7 +117,9 @@ class SubscriptionPageView(PaymentPageView):
             reverse(f"{namespace}:stripe-billing-portal") if subscriptions else None
         )
         context["plan_switch_endpoint"] = (
-            reverse(f"{namespace}:stripe-plan-switch") if subscriptions else None
+            reverse(f"{namespace}:stripe-plan-switch")
+            if subscriptions and SubscriptionReader.has_subscribed(self.request.user)
+            else None
         )
         try:
             context["plans_url"] = reverse("payments_plans:stripe-plans")

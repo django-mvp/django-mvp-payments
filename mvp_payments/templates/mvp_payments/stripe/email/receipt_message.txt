@@ -2,7 +2,8 @@
 
 {% if number %}{% translate "Invoice number" %}: {{ number }}
 {% endif %}{% translate "Paid on" %}: {{ paid_at|date:"DATE_FORMAT" }}
-{% for line in lines %}
+{% if card %}{% translate "Paid with" %}: {{ card }}
+{% endif %}{% for line in lines %}
 {{ line.label }} ({{ line.start|date:"DATE_FORMAT" }} – {{ line.end|date:"DATE_FORMAT" }}): {{ line.amount }}{% endfor %}
 {% translate "Subtotal" %}: {{ subtotal }}
 {% for adjustment in adjustments %}{{ adjustment.label }}: {{ adjustment.amount }}

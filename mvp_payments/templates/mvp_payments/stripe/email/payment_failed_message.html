@@ -5,7 +5,7 @@
 {% block body %}
   {% email_url subscriptions_path as subscriptions_url %}
   <h1>{% translate "Your payment didn't go through" %}</h1>
-  <c-mvp.email.text>{% if name %}{% blocktranslate %}Hi {{ name }}, we couldn't take your payment of {{ amount }} for {{ plan }}.{% endblocktranslate %}{% else %}{% blocktranslate %}We couldn't take your payment of {{ amount }} for {{ plan }}.{% endblocktranslate %}{% endif %}</c-mvp.email.text>
+  <c-mvp.email.text>{% if name %}{% blocktranslate %}Hi {{ name }}, we couldn't take your payment of {{ amount }} for {{ plan }}.{% endblocktranslate %}{% else %}{% blocktranslate %}We couldn't take your payment of {{ amount }} for {{ plan }}.{% endblocktranslate %}{% endif %}{% if decline_reason %} {{ decline_reason }}{% endif %}</c-mvp.email.text>
   {% if next_attempt %}
     <c-mvp.email.text>{% blocktranslate with date=next_attempt|date:"DATE_FORMAT" %}We'll try again on {{ date }}. If your card has expired or changed, update your payment details before then so the payment goes through.{% endblocktranslate %}</c-mvp.email.text>
   {% else %}

@@ -1018,6 +1018,20 @@ class TestCustomerPlanChangeFlow:
 
         assert customer.plan_change_flow("https://site.example/back/") is None
 
+    def test_one_subscribed_beside_one_past_due_leaves_the_choice_to_the_portal(self):
+        """The subscriptions page lists both, so opening on one would be a guess."""
+        customer = StripeCustomerFactory()
+        StripeSubscriptionFactory(customer=customer, status="active")
+        StripeSubscriptionFactory(customer=customer, status="past_due")
+
+        assert customer.plan_change_flow("https://site.example/back/") is None
+
+    def test_one_past_due_subscription_alone_is_not_led_to(self):
+        customer = StripeCustomerFactory()
+        StripeSubscriptionFactory(customer=customer, status="past_due")
+
+        assert customer.plan_change_flow("https://site.example/back/") is None
+
 
 @pytest.mark.django_db
 class TestCustomerForUser:

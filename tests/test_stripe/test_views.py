@@ -949,7 +949,7 @@ class TestCheckout:
         response = self.post(client)
 
         query = parse_qs(urlsplit(response.url).query)
-        assert query["next"] == ["/plans/?plan=price_pro#price_pro"]
+        assert query["next"] == ["/plans/?plan=price_pro#mvp-payments-price_pro"]
 
     def test_an_address_on_another_site_is_not_returned_to_after_signing_in(
         self, client, db
@@ -957,7 +957,7 @@ class TestCheckout:
         response = self.post(client, return_to="https://elsewhere.example/plans/")
 
         query = parse_qs(urlsplit(response.url).query)
-        assert query["next"] == ["/plans/?plan=price_pro#price_pro"]
+        assert query["next"] == ["/plans/?plan=price_pro#mvp-payments-price_pro"]
 
     def test_opening_the_checkout_address_signed_out_goes_to_the_plans_page(
         self, client, db

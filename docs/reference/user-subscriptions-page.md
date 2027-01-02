@@ -40,8 +40,11 @@ disagree with the rest of your application on the day the app's line moved. See
 
 `plan_switch_endpoint`
 : Where the Stripe app's plan-switch view is mounted, the reverse of
-  `payments:stripe-plan-switch`. `None` for a person with no current subscription. See
-  [Switching plans](#switching-plans).
+  `payments:stripe-plan-switch`. `None` unless one of the person's subscriptions counts as
+  subscribed (active or trialing, as the Stripe app's `subscribed()` says), which is the rule the
+  view itself applies. Somebody whose only subscriptions are past due, unpaid, incomplete or paused
+  is offered "Manage subscription" and nothing else, because the switch would be refused and a
+  fresh checkout would start a second subscription. See [Switching plans](#switching-plans).
 
 `plans_url`
 : Where the plans page is mounted, the reverse of `payments_plans:stripe-plans`. `None` when the
@@ -105,8 +108,8 @@ package worked out is a number the provider never stood behind.
 
 ## The components
 
-Six components render the page. You can place any of them in a template of your own, and each
-renders from the attributes you give it — with one exception, noted against the component it
+Seven components render the page. You can place any of them in a template of your own, and each
+renders from the attributes you give it — with one exception, noted against the components it
 applies to.
 
 ```html
@@ -115,13 +118,15 @@ applies to.
 <c-stripe.plans-link :url="plans_url" :subscribed="subscriptions"
                      :switch_endpoint="plan_switch_endpoint" />
 <c-stripe.portal-link :endpoint="billing_portal_endpoint" />
+<c-stripe.portal-control endpoint="..." text="..." id="..." failure="..." />
 <c-stripe.provider-return :state="provider_return" />
 <c-stripe.no-subscription />
 ```
 
 `<c-stripe.subscription>`
-: One subscription as a card: its status as a badge, its current billing period where there is
-  one, and its plan's name, amount and billing frequency. A status the component has no colour for
+: One subscription as a card: its plan's name as the card's heading (an `<h2>`) with its status as
+  a badge beside it, its current billing period where there is one, and its amount and billing
+  frequency. A status the component has no colour for
   still renders, as itself, with a neutral badge.
 
 `<c-stripe.amount>`
@@ -129,23 +134,30 @@ applies to.
 
 `<c-stripe.plans-link>`
 : The way to another plan, which depends on `subscribed`. Somebody on no plan gets "Choose a
-  plan", a link to `url`, the plans page. Somebody on a plan gets "Switch plans", which posts to
-  `switch_endpoint` and follows the provider's plan-change screen, the same way the portal control
-  works. With no `url` for the first case, or no `switch_endpoint` for the second, it renders
-  nothing at all rather than a control leading nowhere. The subscriber's control reads
-  `{{ csrf_token }}` from context, as the portal control does.
+  plan", a link to `url`, the plans page. Somebody on a plan gets "Switch plans", a
+  `<c-stripe.portal-control>` that posts to `switch_endpoint` and follows Stripe's plan-change
+  screen, with the note that it opens Stripe's site. With no `url` for the first case, or no
+  `switch_endpoint` for the second, it renders nothing at all rather than a control leading
+  nowhere. The shipped page gives `switch_endpoint` only when the switch would be accepted.
 
 `<c-stripe.portal-link>`
-: Given an `endpoint`, a control that posts to it and follows the address the Stripe app answers
-  with, carrying the endpoint and a CSRF token as data. Given `None`, a statement that the
-  subscription is managed by the provider and the portal cannot be reached, with no control, since
-  there is nowhere for it to lead. Place it only where the reader has a subscription: the shipped
-  page renders the component only when there is one.
+: Given an `endpoint`, "Manage subscription", a `<c-stripe.portal-control>` that posts to it.
+  Given `None`, a statement that the subscription is managed on Stripe's site and the portal cannot
+  be reached, with no control, since there is nowhere for it to lead. Place it only where the
+  reader has a subscription: the shipped page renders the component only when there is one.
 
-    This is the one component that needs more than its attributes. It reads `csrf_token` from the
-    template context, the way every CSRF-protected form in Django does, so render it from a view
-    rather than from a context you assembled yourself. Rendered without one the control looks
-    right and every post it makes is rejected.
+`<c-stripe.portal-control>`
+: The control both of the above draw: a button that posts to `endpoint` and follows the address
+  the Stripe app answers with, labelled `text`, described by a note saying it opens Stripe's own
+  site, with `failure` as the message shown when the request fails and a message to reload a page
+  that has outlived the session. `id` starts the ids inside it and must be unique on the page;
+  `primary` draws it as the page's main action rather than an outline. It sends
+  `billing_portal.js` to the page's head, once however many controls the page has.
+
+    This is the component that needs more than its attributes, and the two above inherit the
+    need. It reads `csrf_token` from the template context, the way every CSRF-protected form in
+    Django does, so render it from a view rather than from a context you assembled yourself.
+    Rendered without one the control looks right and every post it makes is rejected.
 
 `<c-stripe.provider-return>`
 : Given the page's `provider_return`, a notice that the payment is being confirmed while the page
@@ -153,7 +165,8 @@ applies to.
   `None`.
 
 `<c-stripe.no-subscription>`
-: Takes no attributes. States that there is no current subscription, for someone who never had one
+: Takes no attributes. Headed "No subscription", with a line saying there is no active
+  subscription, like the plans page's own empty states. It states that there is no current subscription, for someone who never had one
   and for someone whose subscription has ended alike. The shipped page renders it as the
   `{% empty %}` branch of its loop over `subscriptions`, in place of the portal control and every
   region a current subscription would have shown.
@@ -169,10 +182,11 @@ a signed-in person with `{"url": ...}`, the address of a Stripe billing-portal s
 person's customer, and the page's script follows it. It answers 409 to a person with no customer,
 302 to someone not signed in, and 502 when Stripe cannot be asked. Nothing needs configuring.
 
-`<c-stripe.portal-link>` cannot do the posting itself — Cotton components render markup, not
+`<c-stripe.portal-control>` cannot do the posting itself — Cotton components render markup, not
 JavaScript behaviour — so a small static file does it: `mvp_payments/static/mvp_payments/stripe/billing_portal.js`.
-It binds every portal-link control on the page, posts, and follows the address a successful answer
-carries.
+It binds every portal control on the page, posts, and follows the address a successful answer
+carries. While the request runs the button is disabled and marked `aria-busy`, so a second click
+cannot open a second portal session; a failure gives the button back.
 
 It sends the CSRF token from Django's `csrftoken` cookie, not the one the component rendered.
 Signing in again replaces the token, so a page left open in one tab while the person signed out and
@@ -187,14 +201,12 @@ It listens for clicks on the whole document rather than binding each control whe
 so a control that arrives later still works. That happens on the user subscriptions page when it polls
 for a payment and swaps its own contents in.
 
-You load that file yourself, the way you already load your project's other static assets — this
-package emits no `<script>` tag of its own:
-
-```html
-<script defer src="{% static 'mvp_payments/stripe/billing_portal.js' %}"></script>
-```
-
-The demo project does this in `demo/templates/base.html`.
+You do not load that file. Each portal control sends its `<script defer>` tag to the page's
+`<head>` through django-mvp's head portal (`<c-portal to="head">`), which django-mvp's base
+template writes out once per page, however many controls pushed it. The user subscriptions page
+pushes it too, because its controls can arrive in a poll's swap after the head was written. A
+template of your own that places a control gets the script as long as it extends django-mvp's base
+template. The file is served from your static files, so no outside origin is added.
 
 ## Switching plans
 
@@ -204,9 +216,10 @@ already have.
 
 The Stripe app mounts the view that opens it, at `stripe/plan-switch/`, named
 `payments:stripe-plan-switch`. It works like the portal view and answers 409 to a person with
-nothing subscribed. With exactly one current subscription it opens the plan-change screen for that
-subscription. With several it opens the portal's home instead, since there is no one subscription
-to open on, and the person picks.
+nothing subscribed, and the page offers "Switch plans" to nobody it would refuse. When the one
+subscription the page lists is subscribed, it opens the plan-change screen for that subscription.
+When the page lists several, even if only one of them is subscribed, it opens the portal's home
+instead, since there is no one subscription to open on, and the person picks.
 
 Two things are set in the provider's dashboard, not here:
 
@@ -274,8 +287,10 @@ precede `mvp` (see the README's Install step).
 
 ```html
 {% extends "mvp/account/base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block account.content %}
+  {# The controls bring this script themselves. The page brings it too, because a control can arrive later, in the polled region's swap, after the head has been written. The same block is written once. #}
+  <c-portal to="head"><script defer src="{% static 'mvp_payments/stripe/billing_portal.js' %}"></script></c-portal>
   <c-mvp.page>
     <c-mvp.page.title :title="page.title" />
     {# Outside the polled region, so it persists across swaps and is announced when its text changes. #}

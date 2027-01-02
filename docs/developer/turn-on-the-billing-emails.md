@@ -54,10 +54,11 @@ An email is written from what Stripe holds when it is written, not from the even
 payment that has since been paid sends nothing, and neither does a trial whose subscription has
 ended.
 
-A failed payment is emailed only while its invoice is still open. An invoice Stripe marks
-uncollectible after its last retry is not emailed, so if your retry settings in Stripe are to mark
-the invoice uncollectible when the last attempt fails, the person gets no email for that final
-failure. Choose a different final action for the retries if they should.
+A failed payment is emailed while its invoice can still be paid: while it is open, and once Stripe
+has marked it uncollectible after its last retry. So whatever your retry settings in Stripe do when
+the last attempt fails, the person gets an email for that final failure, whose main button pays
+the invoice on Stripe's hosted page. A failed payment whose invoice was paid or voided before the
+email is written sends nothing.
 
 ## Change an email
 

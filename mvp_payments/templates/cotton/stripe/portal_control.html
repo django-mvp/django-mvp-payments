@@ -1,0 +1,29 @@
+{% load i18n static %}
+{# @description A control that posts to one of the Stripe app's endpoints and follows the Stripe address it answers with, saying that it leaves the site, with the messages billing_portal.js reveals when that fails. It brings billing_portal.js into the page's head itself. #}
+{# @prop endpoint:text | description:"The endpoint the control posts to." | required #}
+{# @prop text:text | description:"The control's label." | required #}
+{# @prop id:text | description:"The start of the ids inside the control, unique on the page." | required #}
+{# @prop failure:text | description:"What the reader is told when the request fails." | required #}
+{# @prop primary:boolean | default:False | description:"Draw the control as the page's main action rather than an outline." #}
+{# The CSRF token comes from context, never an attribute a caller could fill with a stale one (ADR 0005). #}
+{# The script goes through django-mvp's head portal, which writes it once however many controls the page has. #}
+<c-vars endpoint text id failure primary=False />
+<c-portal to="head"><script defer src="{% static 'mvp_payments/stripe/billing_portal.js' %}"></script></c-portal>
+<div data-mvp-payments-portal-link
+     data-endpoint="{{ endpoint }}"
+     data-csrf-token="{{ csrf_token }}">
+  {% if primary %}
+    <c-button type="button" variant="primary" :text="text" aria-describedby="{{ id }}-note" />
+  {% else %}
+    <c-button type="button" outline :text="text" aria-describedby="{{ id }}-note" />
+  {% endif %}
+  <p id="{{ id }}-note" class="text-sm text-base-content/60">
+    {% translate "Opens Stripe's own site." %}
+  </p>
+  <p hidden role="alert" data-mvp-payments-portal-link-failure class="text-sm text-error">
+    {{ failure }}
+  </p>
+  <p hidden role="alert" data-mvp-payments-portal-link-stale class="text-sm text-error">
+    {% translate "This page is out of date. Reload it and try again." %}
+  </p>
+</div>

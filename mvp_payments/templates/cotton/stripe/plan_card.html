@@ -2,16 +2,21 @@
 {# @description One plan: its product's name, the price and how often it is billed, the description and features, and the way to buy it. #}
 {# @prop price:text | description:"A Stripe price, with its product expanded." | required #}
 {# @prop plans:text | description:"What {% stripe_plans %} returns, for how this reader buys it." | required #}
+{# @prop prefix:text | description:"The start of the card's id, the plans part's prefix. Defaults to plans.id_prefix." #}
+{# @prop level:text | default:"2" | description:"The heading level of the plan's name: 3 under a frequency heading." #}
 {# The price comes straight after the name, so prices line up across a row whatever the descriptions' lengths. #}
-<c-vars price plans />
-<c-card id="{{ price.id }}"
+<c-vars price plans prefix="" level="2" />
+{% with id_prefix=prefix|default:plans.id_prefix %}
+<c-card id="{{ id_prefix }}-{{ price.id }}"
         class="h-full border-2 {% if price.id == plans.ready %}border-primary{% else %}border-base-100{% endif %}">
-  <c-card.header title="{{ price.product.name }}">
-    {% if price.id in plans.held %}
-      <c-badge variant="primary" soft size="sm" text="{% translate 'Current' %}" title="{% translate 'You are subscribed to this plan' %}" />
-    {% elif price.id == plans.ready %}
-      <c-badge variant="primary" soft size="sm" text="{% translate 'Your choice' %}" />
-    {% endif %}
+  <c-card.header>
+    <c-title :title="price.product.name" :level="level" class="card-title">
+      {% if price.id in plans.held %}
+        <c-badge variant="primary" soft size="sm" text="{% translate 'Current' %}" />
+      {% elif price.id == plans.ready %}
+        <c-badge variant="primary" soft size="sm" text="{% translate 'Your choice' %}" />
+      {% endif %}
+    </c-title>
   </c-card.header>
   <c-card.body>
   <c-stripe.plan-price :price="price" />
@@ -22,7 +27,8 @@
     <c-stripe.plan-features :product="price.product" />
   </div>
   <div class="pt-4">
-    <c-stripe.plan-choose :price="price" :plans="plans" />
+    <c-stripe.plan-choose :price="price" :plans="plans" :prefix="id_prefix" />
   </div>
   </c-card.body>
 </c-card>
+{% endwith %}

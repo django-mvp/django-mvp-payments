@@ -186,9 +186,11 @@ emits a script tag for a provider's library, and should a future component need 
 your project's decision.
 
 The one script of its own, `mvp_payments/stripe/billing_portal.js`, binds the "Manage
-subscription" and "Switch plans" controls. Include it with
-`{% static %}` on any page that shows those controls, as
-[the user subscriptions page reference](https://github.com/django-mvp/django-mvp-payments/blob/main/docs/reference/user-subscriptions-page.md) shows.
+subscription" and "Switch plans" controls. You do not load it: each control sends it to the page's
+`<head>` through django-mvp's head portal, which writes it once however many controls the page has,
+so any template extending django-mvp's base template gets it. It is served from your own static
+files, so it adds no outside origin. See
+[the user subscriptions page reference](https://github.com/django-mvp/django-mvp-payments/blob/main/docs/reference/user-subscriptions-page.md).
 
 ## Scope & philosophy
 

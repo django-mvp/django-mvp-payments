@@ -4,10 +4,14 @@
 
 ## Decision
 
-On the user subscriptions page, "Switch plans" is shown only to a current subscriber. It posts to the
-Stripe app's plan-switch view and follows the address it answers with, which is the provider's
-plan-change screen. With exactly one current subscription the screen is for that subscription. With
-several, the view opens the portal's home and the person picks. It is bound by the same static file
+On the user subscriptions page, "Switch plans" is shown only to somebody with a subscription that
+counts as subscribed (active or trialing, the Stripe app's `subscribed()`), which is the rule the
+plan-switch view applies. It posts to that view and follows the address it answers with, which is
+the provider's plan-change screen. When the person has exactly one current subscription and it is
+subscribed, the screen is for that subscription. With several current subscriptions, subscribed or
+not, the view opens the portal's home and the person picks, because the page lists all of them.
+Somebody whose only subscriptions are past due, unpaid, incomplete or paused keeps "Manage
+subscription" and is offered no switch. It is bound by the same static file
 as the portal control. "Choose a plan", for somebody with no subscription, is a link to the plans
 page.
 

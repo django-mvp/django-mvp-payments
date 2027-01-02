@@ -1,0 +1,695 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2027-01-01 19:52-0600\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Payments"
+msgstr ""
+
+msgid ""
+"'mvp' comes before 'mvp_payments' in INSTALLED_APPS, so the payments card is "
+"missing from the Account Center overview."
+msgstr ""
+
+msgid "Move 'mvp_payments' above 'mvp' in INSTALLED_APPS."
+msgstr ""
+
+#, python-format
+msgid ""
+"'%(name)s:stripe-checkout' does not reverse, so the plans page cannot send "
+"anyone to checkout."
+msgstr ""
+
+msgid ""
+"Include 'mvp_payments.urls' in the project's URL configuration, as well as "
+"'mvp_payments.plans_urls'."
+msgstr ""
+
+#, python-format
+msgid "every day"
+msgid_plural "every %(count)d days"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "every week"
+msgid_plural "every %(count)d weeks"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "every month"
+msgid_plural "every %(count)d months"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "every year"
+msgid_plural "every %(count)d years"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Subscription"
+msgstr ""
+
+msgid "Billing"
+msgstr ""
+
+msgid "Daily"
+msgstr ""
+
+msgid "Weekly"
+msgstr ""
+
+msgid "Monthly"
+msgstr ""
+
+msgid "Yearly"
+msgstr ""
+
+msgid "user"
+msgstr ""
+
+msgid "status"
+msgstr ""
+
+msgid "price"
+msgstr ""
+
+msgid "Stripe"
+msgstr ""
+
+msgid "Set MVP_PAYMENTS to a dictionary in the project's settings."
+msgstr ""
+
+#, python-format
+msgid "MVP_PAYMENTS['%(name)s'] is not set."
+msgstr ""
+
+msgid "Set it in the project's settings, from runtime configuration."
+msgstr ""
+
+#, python-format
+msgid "MVP_PAYMENTS['%(name)s'] must be a whole number of seconds above zero."
+msgstr ""
+
+#, python-format
+msgid ""
+"An integer such as %(default)s. A value that is not one would keep the "
+"setting from doing what it names."
+msgstr ""
+
+#, python-format
+msgid "MVP_PAYMENTS['%(name)s'] must be True or False."
+msgstr ""
+
+msgid "Set it to True to send the email, or leave it out or False."
+msgstr ""
+
+#, python-format
+msgid "MVP_PAYMENTS['%(name)s'] is not a setting this app reads."
+msgstr ""
+
+#, python-format
+msgid "Did you mean %(close)s?"
+msgstr ""
+
+#, python-format
+msgid "The settings are %(names)s."
+msgstr ""
+
+msgid ""
+"CACHES['default'] is the dummy cache, so the Stripe catalogue is never kept, "
+"the rate limits cannot count and refuse every checkout and portal request, "
+"and the pause on the return from Stripe never holds."
+msgstr ""
+
+msgid ""
+"Use a cache that keeps entries, shared by every worker, so the plans page "
+"does not ask Stripe on every view and the limits work."
+msgstr ""
+
+msgid ""
+"CACHES['default'] is a local-memory cache, which each process keeps for "
+"itself. With more than one worker each counts its own rate limits, and a "
+"change to the plans that Stripe reports reaches only the worker that heard "
+"of it."
+msgstr ""
+
+msgid ""
+"Local memory suits a single process. Use a cache that every worker shares, "
+"such as Redis, Memcached, the database or files."
+msgstr ""
+
+#, python-format
+msgid "Card ending %(last4)s"
+msgstr ""
+
+#, python-format
+msgid "%(brand)s ending %(last4)s"
+msgstr ""
+
+#, python-format
+msgid "Unused time on %(plan)s"
+msgstr ""
+
+#, python-format
+msgid "Remaining time on %(plan)s"
+msgstr ""
+
+#, python-format
+msgid "%(plan)s × %(quantity)s"
+msgstr ""
+
+msgid "Tax"
+msgstr ""
+
+#, python-format
+msgid "Includes %(tax)s"
+msgstr ""
+
+msgid "Discount"
+msgstr ""
+
+msgid "Your card has expired."
+msgstr ""
+
+msgid "Your card didn't have enough funds."
+msgstr ""
+
+msgid "The payment would have gone over your card's limit."
+msgstr ""
+
+msgid "Your card doesn't support this kind of payment."
+msgstr ""
+
+msgid "Your card doesn't support payments in this currency."
+msgstr ""
+
+msgid "Your bank needs you to confirm the payment."
+msgstr ""
+
+msgid "There was an error while processing your card."
+msgstr ""
+
+msgid "Without one, your subscription is cancelled when the trial ends."
+msgstr ""
+
+msgid ""
+"Without one, your subscription is paused when the trial ends, until you add "
+"one."
+msgstr ""
+
+msgid "Without one, we'll send you the first invoice to pay."
+msgstr ""
+
+#, python-format
+msgid "No user %(name)s."
+msgstr ""
+
+#, python-format
+msgid "User %(name)s has no Stripe customer."
+msgstr ""
+
+#, python-format
+msgid ""
+"Stripe could not be asked (%(error)s) after syncing %(count)d customer. Run "
+"the command again to finish the rest."
+msgid_plural ""
+"Stripe could not be asked (%(error)s) after syncing %(count)d customers. Run "
+"the command again to finish the rest."
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "Synced %(count)d customer."
+msgid_plural "Synced %(count)d customers."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "The user this Stripe customer belongs to."
+msgstr ""
+
+msgid "Stripe ID"
+msgstr ""
+
+msgid "Stripe's identifier for the customer, such as cus_123."
+msgstr ""
+
+msgid "created"
+msgstr ""
+
+msgid "When the customer was first recorded here."
+msgstr ""
+
+msgid "Stripe customer"
+msgstr ""
+
+msgid "Stripe customers"
+msgstr ""
+
+msgid "Incomplete"
+msgstr ""
+
+msgid "Incomplete, expired"
+msgstr ""
+
+msgid "Trialing"
+msgstr ""
+
+msgid "Active"
+msgstr ""
+
+msgid "Past due"
+msgstr ""
+
+msgid "Canceled"
+msgstr ""
+
+msgid "Unpaid"
+msgstr ""
+
+msgid "Paused"
+msgstr ""
+
+msgid "customer"
+msgstr ""
+
+msgid "The Stripe customer this subscription belongs to."
+msgstr ""
+
+msgid "Stripe's identifier for the subscription, such as sub_123."
+msgstr ""
+
+msgid "The status Stripe reported, kept exactly as reported."
+msgstr ""
+
+msgid "price ID"
+msgstr ""
+
+msgid "Stripe's identifier for the price, such as price_123."
+msgstr ""
+
+msgid "product name"
+msgstr ""
+
+msgid "The name of the product the price belongs to."
+msgstr ""
+
+msgid "amount"
+msgstr ""
+
+msgid ""
+"The price in the currency's minor unit, as Stripe reports it. Empty when the "
+"price has no fixed amount."
+msgstr ""
+
+msgid "currency"
+msgstr ""
+
+msgid "The lower-case ISO currency code, as Stripe reports it."
+msgstr ""
+
+msgid "billing interval"
+msgstr ""
+
+msgid "The unit the price is billed in: day, week, month or year."
+msgstr ""
+
+msgid "billing interval count"
+msgstr ""
+
+msgid "How many billing intervals pass between bills."
+msgstr ""
+
+msgid "current period start"
+msgstr ""
+
+msgid "When the current billing period began."
+msgstr ""
+
+msgid "current period end"
+msgstr ""
+
+msgid "When the current billing period ends."
+msgstr ""
+
+msgid "cancels at period end"
+msgstr ""
+
+msgid "Whether the subscription ends when the current period does."
+msgstr ""
+
+msgid "ended at"
+msgstr ""
+
+msgid "When the subscription ended. Empty while it has not."
+msgstr ""
+
+msgid "updated"
+msgstr ""
+
+msgid "When the row was last written from Stripe."
+msgstr ""
+
+msgid "Stripe subscription"
+msgstr ""
+
+msgid "Stripe subscriptions"
+msgstr ""
+
+msgid "event ID"
+msgstr ""
+
+msgid "Stripe's identifier for the event, such as evt_123."
+msgstr ""
+
+msgid "When the event was claimed. Records older than a month are removed."
+msgstr ""
+
+msgid "emailed event"
+msgstr ""
+
+msgid "emailed events"
+msgstr ""
+
+msgid "Your Stripe customer"
+msgstr ""
+
+msgid "Who you are to Stripe, which takes this site's payments."
+msgstr ""
+
+msgid "Your subscriptions"
+msgstr ""
+
+msgid "Each subscription you have had, as Stripe last reported it."
+msgstr ""
+
+msgid "The plans can't be shown right now. Please try again shortly."
+msgstr ""
+
+msgid "That plan is no longer on offer."
+msgstr ""
+
+msgid "Please wait a moment before trying again."
+msgstr ""
+
+msgid "We couldn't start the checkout. Please try again shortly."
+msgstr ""
+
+msgid "No plans on offer"
+msgstr ""
+
+msgid "There are no plans to choose from at the moment."
+msgstr ""
+
+msgid "No subscription"
+msgstr ""
+
+msgid "You don't have an active subscription."
+msgstr ""
+
+msgid "Current"
+msgstr ""
+
+msgid "Your choice"
+msgstr ""
+
+msgid "You already have this plan."
+msgstr ""
+
+msgid "Manage"
+msgstr ""
+
+#, python-format
+msgid "your %(name)s subscription"
+msgstr ""
+
+msgid "Choose"
+msgstr ""
+
+msgid "your choice"
+msgstr ""
+
+msgid "Billing frequency"
+msgstr ""
+
+msgid "Payment is taken on Stripe's secure checkout page."
+msgstr ""
+
+msgid "Plans could not be changed right now. Try again later."
+msgstr ""
+
+msgid "Switch plans"
+msgstr ""
+
+msgid "Choose a plan"
+msgstr ""
+
+msgid "Plans not available"
+msgstr ""
+
+msgid "The plans cannot be shown right now. Please try again later."
+msgstr ""
+
+msgid "Opens Stripe's own site."
+msgstr ""
+
+msgid "This page is out of date. Reload it and try again."
+msgstr ""
+
+msgid "The billing portal could not be reached. Try again later."
+msgstr ""
+
+msgid "Manage subscription"
+msgstr ""
+
+msgid ""
+"Your subscription is managed on Stripe's site. The billing portal cannot be "
+"reached right now."
+msgstr ""
+
+msgid ""
+"Confirming your payment with Stripe. This page updates by itself in a few "
+"seconds."
+msgstr ""
+
+msgid ""
+"Your payment hasn't reached this site yet. It can take a few minutes. Reload "
+"this page later."
+msgstr ""
+
+msgid "Current period"
+msgstr ""
+
+#, python-format
+msgid "We'll try again on %(date)s. Update your payment details before then."
+msgstr ""
+
+msgid "We won't try again. Pay the invoice to keep your subscription."
+msgstr ""
+
+msgid "Your payment didn't go through"
+msgstr ""
+
+#, python-format
+msgid "Hi %(name)s, we couldn't take your payment of %(amount)s for %(plan)s."
+msgstr ""
+
+#, python-format
+msgid "We couldn't take your payment of %(amount)s for %(plan)s."
+msgstr ""
+
+#, python-format
+msgid ""
+"We'll try again on %(date)s. If your card has expired or changed, update "
+"your payment details before then so the payment goes through."
+msgstr ""
+
+#, python-format
+msgid ""
+"We've tried several times and won't try again. Pay the invoice to keep your "
+"%(plan)s subscription."
+msgstr ""
+
+msgid "Invoice number"
+msgstr ""
+
+msgid "Amount due"
+msgstr ""
+
+msgid "Update payment details"
+msgstr ""
+
+#, python-format
+msgid ""
+"Or <a href=\"%(invoice_url)s\">pay the invoice now</a> with another card."
+msgstr ""
+
+msgid "Pay the invoice"
+msgstr ""
+
+#, python-format
+msgid ""
+"To change the card we charge from now on, <a "
+"href=\"%(subscriptions_url)s\">update your payment details</a>."
+msgstr ""
+
+msgid "Or pay the invoice now with another card"
+msgstr ""
+
+msgid "To change the card we charge from now on, update your payment details"
+msgstr ""
+
+#, python-format
+msgid "Your payment for %(plan)s didn't go through"
+msgstr ""
+
+#, python-format
+msgid "Pay your %(plan)s invoice to keep your subscription"
+msgstr ""
+
+#, python-format
+msgid "%(total)s paid on %(date)s. Nothing more is due."
+msgstr ""
+
+msgid "Thanks for your payment"
+msgstr ""
+
+#, python-format
+msgid "Hi %(name)s, we've received your payment of %(total)s for %(plan)s."
+msgstr ""
+
+#, python-format
+msgid "We've received your payment of %(total)s for %(plan)s."
+msgstr ""
+
+msgid "This email is your receipt. Nothing more is due."
+msgstr ""
+
+msgid "Paid on"
+msgstr ""
+
+msgid "Paid with"
+msgstr ""
+
+msgid "Subtotal"
+msgstr ""
+
+msgid "Invoice total"
+msgstr ""
+
+msgid "Total paid"
+msgstr ""
+
+msgid "View the invoice"
+msgstr ""
+
+msgid "Download the invoice as a PDF"
+msgstr ""
+
+#, python-format
+msgid ""
+"To change your plan or payment details, go to <a "
+"href=\"%(subscriptions_url)s\">your subscriptions</a>."
+msgstr ""
+
+msgid "To change your plan or payment details, go to your subscriptions"
+msgstr ""
+
+#, python-format
+msgid "Your receipt for %(plan)s"
+msgstr ""
+
+msgid "Your subscription ends with the trial. You won't be charged."
+msgstr ""
+
+#, python-format
+msgid "Your first payment of %(first_payment)s is taken that day."
+msgstr ""
+
+msgid "There's no payment method on your account yet."
+msgstr ""
+
+#, python-format
+msgid "Add a payment method to keep %(kept_plan)s"
+msgstr ""
+
+#, python-format
+msgid "Your trial ends on %(trial_date)s at %(trial_time)s"
+msgstr ""
+
+#, python-format
+msgid ""
+"Hi %(name)s, your %(plan)s trial ends at %(trial_time)s on %(trial_date)s."
+msgstr ""
+
+#, python-format
+msgid "Your %(plan)s trial ends at %(trial_time)s on %(trial_date)s."
+msgstr ""
+
+msgid "Your subscription is set to end with it, so you won't be charged."
+msgstr ""
+
+#, python-format
+msgid "Your subscription then moves to %(next_plan)s."
+msgstr ""
+
+#, python-format
+msgid ""
+"Changed your mind? You can keep %(plan)s from your subscriptions before the "
+"trial ends."
+msgstr ""
+
+msgid "Keep my subscription"
+msgstr ""
+
+#, python-format
+msgid ""
+"Your first payment of %(first_payment)s is taken that day from the payment "
+"method on your account, and you'll be billed %(frequency)s after that."
+msgstr ""
+
+msgid "Manage my subscription"
+msgstr ""
+
+#, python-format
+msgid ""
+"Don't want to continue? Cancel before %(trial_date)s at %(trial_time)s and "
+"you won't be charged."
+msgstr ""
+
+#, python-format
+msgid ""
+"There's no payment method on your account yet. Add one before %(trial_date)s "
+"at %(trial_time)s to keep %(kept_plan)s: your first payment is "
+"%(first_payment)s, and you'll be billed %(frequency)s after that."
+msgstr ""
+
+msgid "Add a payment method"
+msgstr ""
+
+#, python-format
+msgid "Your %(plan)s trial ends on %(trial_date)s"
+msgstr ""
+
+msgid "Your subscription has arrived."
+msgstr ""
+
+msgid "Plans"
+msgstr ""

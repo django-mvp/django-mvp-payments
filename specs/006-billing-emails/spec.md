@@ -305,7 +305,9 @@ lists the checks.
   which something was paid, and nothing for any other invoice.
 - **FR-012**: The receipt MUST give the plan, the invoice's number, the date it was paid, each
   line with the period it covers and its amount, every discount and tax, the subtotal and the
-  total paid, and link Stripe's hosted invoice and, when Stripe gives one, its PDF.
+  total paid, and link Stripe's hosted invoice and, when Stripe gives one, its PDF. When a card
+  paid the invoice, it MUST name the card by the brand and last four digits on the charge Stripe
+  reports, and no other card detail.
 - **FR-013**: Each line MUST be labelled by the product it is for, in the recipient's language,
   saying whether it is a credit for unused time or a charge for remaining time, and how many
   seats when there is more than one, rather than by Stripe's own line description, which is in
@@ -317,7 +319,10 @@ lists the checks.
 **Payment failed (US2)**
 
 - **FR-015**: `invoice.payment_failed` MUST send an email for an invoice that bills a subscription
-  and is still open, naming the plan and the amount due.
+  and can still be paid, open or marked uncollectible by the last attempt, naming the plan and the
+  amount due. When Stripe's reason for the latest decline is one it lets a cardholder be told, the
+  email MUST give that reason in words; any other reason, above all one Stripe asks to present as a
+  generic decline, MUST be left out.
 - **FR-016**: While Stripe has another attempt scheduled, the email MUST say when, and offer
   updating payment details first and paying the invoice second. When it has none, the email MUST
   say Stripe will not try again, and offer paying the invoice on Stripe's hosted invoice page
@@ -425,8 +430,6 @@ request (FR-025).
 
 Filed separately, each awaiting approval:
 
-- The card brand and last four digits on the receipt (#148).
-- The reason Stripe gave for declining a payment (#149).
 - An email when a payment needs confirming, such as 3D Secure (#150).
 - A footer line saying why the reader got the email (#151).
 

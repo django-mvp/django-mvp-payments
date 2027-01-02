@@ -127,8 +127,8 @@ class TestStripePlansPlacement:
     ):
         html = cotton_render_string(PLACED, {"request": request_on("/pricing/")})
 
-        assert 'id="price_pro_month"' in html
-        assert 'id="price_pro_year"' in html
+        assert 'id="mvp-payments-price_pro_month"' in html
+        assert 'id="mvp-payments-price_pro_year"' in html
         assert "50.00 USD" in html
         assert "Priority support" in html
 
@@ -139,7 +139,7 @@ class TestStripePlansPlacement:
 
         hrefs = re.findall(r'href="([^"]*\?next=[^"]*)"', html)
         nexts = [parse_qs(urlsplit(unescape(href)).query)["next"] for href in hrefs]
-        assert ["/pricing/?plan=price_pro_year#price_pro_year"] in nexts
+        assert ["/pricing/?plan=price_pro_year#mvp-payments-price_pro_year"] in nexts
 
     def test_a_signed_in_person_starts_checkout_from_there_as_from_the_plans_page(
         self, cotton_render_string, on_offer, user

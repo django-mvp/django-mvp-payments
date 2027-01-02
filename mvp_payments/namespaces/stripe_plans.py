@@ -22,7 +22,14 @@ from mvp_payments.money import frequency_words, interval_key
 
 
 class PlanChoices:
-    """The prices on offer, and how this reader can buy each one."""
+    """The prices on offer, and how this reader can buy each one.
+
+    Attributes:
+        ID_PREFIX: The start of every id the plans components write when no prefix is
+            given, which the sign-in return anchors a card by.
+    """
+
+    ID_PREFIX = "mvp-payments"
 
     @staticmethod
     def interval_key(price: dict[str, Any]) -> str:
@@ -37,8 +44,8 @@ class PlanChoices:
         recurring = price["recurring"]
         return interval_key(recurring["interval"], recurring["interval_count"])
 
-    @staticmethod
-    def sign_in_url(return_to: str, price_id: str) -> str:
+    @classmethod
+    def sign_in_url(cls, return_to: str, price_id: str) -> str:
         """Build the address that signs someone in and returns them to their plan.
 
         The sign-in address is the project's ``LOGIN_URL``, which may carry a query of
@@ -51,15 +58,17 @@ class PlanChoices:
 
         Returns:
             The sign-in address, whose ``next`` is ``return_to`` with ``plan`` set to
-            the
-            price and the price's card as the anchor.
+            the price and the price's card as the anchor.
         """
         parts = urlsplit(return_to)
         query = [(k, v) for k, v in parse_qsl(parts.query) if k != "plan"]
         if price_id:
             query.append(("plan", price_id))
         target = urlunsplit(
-            parts._replace(query=urlencode(query), fragment=price_id or parts.fragment)
+            parts._replace(
+                query=urlencode(query),
+                fragment=f"{cls.ID_PREFIX}-{price_id}" if price_id else parts.fragment,
+            )
         )
         return redirect_to_login(target, settings.LOGIN_URL).url
 
@@ -129,7 +138,8 @@ class PlanChoices:
             signed-in person currently subscribes to), ``ready`` (the price picked
             before signing in), ``signed_in`` and the addresses ``login_url``,
             ``checkout_url`` and ``subscriptions_url``, with ``return_to``, the page
-            the plans are on.
+            the plans are on, and ``id_prefix``, the start of the ids the components
+            write when given no prefix of their own.
         """
         stripe_app: Any = (
             apps.get_app_config("mvp_payments_stripe")
@@ -173,4 +183,5 @@ class PlanChoices:
                 reverse(f"{APP_NAMESPACE}:stripe-subscription") if stripe_app else ""
             ),
             "return_to": request.path,
+            "id_prefix": cls.ID_PREFIX,
         }

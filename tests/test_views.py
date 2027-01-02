@@ -245,10 +245,10 @@ def _content_region(content: str) -> str:
 
 def _card(content: str, price_id: str) -> str:
     """The markup of the plan card for one price, up to the next card or the page's note."""
-    start = content.index(f'id="{price_id}"')
+    start = content.index(f'id="mvp-payments-{price_id}"')
     ends = [
         content.find(marker, start + 1)
-        for marker in (' id="price_', 'id="mvp-payments-checkout-note"')
+        for marker in (' id="mvp-payments-price_', 'id="mvp-payments-checkout-note"')
     ]
     return content[start : min(end for end in ends if end != -1)]
 
@@ -301,7 +301,7 @@ class TestPlansPage:
             "price_bare_yen",
             "price_bare_dinar",
         ):
-            assert f'id="{price_id}"' in content
+            assert f'id="mvp-payments-{price_id}"' in content
 
     def test_a_card_shows_the_name_amount_frequency_description_and_features(
         self, client, plans_on_offer
@@ -386,7 +386,7 @@ class TestPlansPage:
         content = response.content.decode()
         assert "data-mvp-payments-plans-unavailable" in content
         assert "data-mvp-payments-no-plans" not in content
-        assert 'id="price_' not in content
+        assert 'id="mvp-payments-price_' not in content
 
     def test_a_missing_secret_key_is_stated_without_asking_stripe(
         self, client, stripe_fake, settings
@@ -411,7 +411,7 @@ class TestPlansPage:
         content = response.content.decode()
         assert "data-mvp-payments-no-plans" in content
         assert "data-mvp-payments-plans-unavailable" not in content
-        assert 'id="price_' not in content
+        assert 'id="mvp-payments-price_' not in content
 
     def test_a_plan_the_person_holds_is_marked_as_theirs(
         self, logged_in_client, user, plans_on_offer
@@ -469,7 +469,9 @@ class TestPlansWayToBuy:
 
         (href,) = re.findall(r'href="([^"]*\?next=[^"]*)"', card)
         query = parse_qs(urlsplit(html.unescape(href)).query)
-        assert query["next"] == ["/plans/?plan=price_basic_year#price_basic_year"]
+        assert query["next"] == [
+            "/plans/?plan=price_basic_year#mvp-payments-price_basic_year"
+        ]
         assert "<form" not in card
 
     def test_a_signed_in_person_gets_a_form_posting_the_price_to_the_checkout(
@@ -519,7 +521,7 @@ class TestPlansWayToBuy:
         month = re.search(r"<input[^>]*value=\"month_1\"[^>]*>", content).group()
         assert "checked" in year
         assert "checked" not in month
-        assert 'id="price_basic_year"' in content
+        assert 'id="mvp-payments-price_basic_year"' in content
 
     @pytest.mark.parametrize("signed_in", [False, True])
     def test_each_control_is_named_for_its_plan_and_described_by_the_off_site_note(
@@ -754,6 +756,29 @@ class TestSubscriptionPage:
         assert f'data-endpoint="{endpoint}"' in content
         assert f'href="{reverse("payments_plans:stripe-plans")}"' not in content
 
+    def test_the_portal_script_is_written_once_for_both_controls(
+        self, subscribed_client
+    ):
+        content = subscribed_client.get(
+            reverse("payments:stripe-subscription")
+        ).content.decode()
+
+        assert content.count("Switch plans") == 1
+        assert content.count("Manage subscription") == 1
+        assert content.count("mvp_payments/stripe/billing_portal.js") == 1
+
+    def test_the_script_is_loaded_while_waiting_for_the_controls_to_arrive(
+        self, logged_in_client
+    ):
+        """The polled region swaps the controls in later, without touching the head."""
+        response = logged_in_client.get(
+            reverse("payments:stripe-subscription") + "?returned=1"
+        )
+        content = response.content.decode()
+
+        assert "data-mvp-payments-portal-link" not in content
+        assert 'src="/static/mvp_payments/stripe/billing_portal.js"' in content
+
     def test_the_plan_switch_view_is_withheld_from_somebody_with_no_subscription(
         self, logged_in_client
     ):
@@ -829,7 +854,7 @@ class TestComingBackFromTheProvider:
         response = self._page(logged_in_client, "?returned=1")
 
         content = _content_region(response.content.decode())
-        assert "Confirming your payment with the provider." in content
+        assert "Confirming your payment with Stripe." in content
         assert "You don't have an active subscription." not in content
 
     def test_while_waiting_the_region_polls_for_itself_and_counts_up(
@@ -1008,6 +1033,37 @@ class TestNoCurrentSubscription:
         assert "Needs Attention Plan" in content
         assert "data-mvp-payments-portal-link" in content
 
+    @pytest.mark.parametrize("status", ["past_due", "unpaid", "incomplete", "paused"])
+    def test_a_subscription_needing_attention_offers_no_switch_the_view_would_refuse(
+        self, user, client_for, status
+    ):
+        StripeSubscriptionFactory(customer__user=user, status=status)
+        client = client_for(user)
+
+        response = client.get(reverse("payments:stripe-subscription"))
+        content = response.content.decode()
+        refused = client.post(reverse("payments:stripe-plan-switch"))
+
+        assert response.context["plan_switch_endpoint"] is None
+        assert "Switch plans" not in content
+        assert reverse("payments:stripe-plan-switch") not in content
+        assert "Manage subscription" in content
+        assert "Choose a plan" not in content
+        assert refused.status_code == 409
+
+    def test_one_subscribed_beside_one_needing_attention_is_offered_the_switch(
+        self, user, client_for
+    ):
+        StripeSubscriptionFactory(customer__user=user, status="active")
+        StripeSubscriptionFactory(customer=user.stripe_customer, status="past_due")
+
+        response = client_for(user).get(reverse("payments:stripe-subscription"))
+
+        assert response.context["plan_switch_endpoint"] == reverse(
+            "payments:stripe-plan-switch"
+        )
+        assert "Switch plans" in response.content.decode()
+
     def test_a_person_with_no_customer_record_at_all_reaches_the_same_page(
         self, logged_in_client
     ):
@@ -1066,8 +1122,8 @@ class TestPlansPageOverride:
             )
             assert content.count(marker) == 1
         assert "Own feature" not in content
-        assert 'id="price_probe"' in content
-        assert 'id="price_probe_other"' in content
+        assert 'id="mvp-payments-price_probe"' in content
+        assert 'id="mvp-payments-price_probe_other"' in content
         assert "20.00 USD" in content
         assert "50.00 USD" in content
         assert "every month" in content
@@ -1081,5 +1137,5 @@ class TestPlansWithoutTheStripeApp:
 
         assert result["prices"] is None
         assert "<b>none</b>" in result["content"]
-        assert 'id="price_' not in result["content"]
+        assert 'id="mvp-payments-price_' not in result["content"]
         assert "mvp-payments-checkout-note" not in result["content"]

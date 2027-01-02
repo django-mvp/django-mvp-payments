@@ -79,7 +79,13 @@ subscription and `amount_paid` is above zero. An invoice with no subscription, a
 and a customer the site does not keep get no receipt.
 
 The receipt names the plan (the site's record of the subscription, otherwise the first line's
-product as Stripe names it), the invoice number and the date it was paid. It lists every line of the
+product as Stripe names it), the invoice number, the date it was paid and, when a card paid it, the
+card as "Visa ending 4242": the brand and last four digits on the charge of the invoice's payment,
+read from Stripe's invoice payments. A brand the app has no name for is written "Card ending 4242",
+and a payment by anything other than a card names nothing. When the invoice payments cannot be read, for
+example with a restricted key that lacks read access to them, the receipt goes without the card
+line and the failure is logged; the decline reason in the failed-payment email below is left out
+the same way. It lists every line of the
 invoice, across all pages, with the period it covers and its amount. A credit for unused time, the
 remaining time of a change, and a line of several seats are labelled from the product's name in the
 reader's language. Below the lines it shows the subtotal, each discount and tax (a tax by its rate's
@@ -96,12 +102,20 @@ logged, and Stripe's next delivery of the event tries again.
 
 With `STRIPE_EMAIL_PAYMENT_FAILED` set to `True`, the app emails the account's address when Stripe
 reports `invoice.payment_failed`. The app retrieves the invoice from Stripe and sends nothing unless
-its status is `open` and it bills a subscription. An invoice Stripe has marked uncollectible, and one
-that is paid or void, is not emailed, and neither is an invoice with no subscription.
+its status is `open` or `uncollectible` and it bills a subscription. An uncollectible invoice can
+still be paid on its hosted page, and it has no next attempt, so it gets the variant below in which
+Stripe will not try again. An invoice that is paid or void is not emailed, and neither is an invoice
+with no subscription.
 
 The email names the plan (the site's record of the subscription, otherwise the first line's product
 as Stripe names it), the amount due, the invoice number and, when Stripe has scheduled one, the date
-of the next attempt. It has two variants:
+of the next attempt. It gives the reason the card was declined when Stripe's code for the latest
+attempt is one a cardholder may be told: an expired card, insufficient funds, a card or spending
+limit reached, a card that does not support the payment or its currency, a bank asking for the
+payment to be confirmed, or a processing error. Every other reason is left out, above all the ones
+[Stripe's decline codes](https://docs.stripe.com/declines/codes) say to present as a generic
+decline, such as a card reported lost or stolen or a payment it suspects is fraudulent. The email
+then reads as if no reason were known. It has two variants:
 
 - **Stripe will try again.** The email says when. Its first link, a button, is to the user
   subscriptions page, to update the payment details. The second is to the hosted invoice, to pay now.
