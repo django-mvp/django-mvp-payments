@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-02 07:37-0600\n"
+"POT-Creation-Date: 2027-01-02 07:41-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -82,13 +82,44 @@ msgstr ""
 msgid "Yearly"
 msgstr ""
 
-msgid "user"
+#, python-format
+msgid ""
+"Customer %(id)s was not synced: too many syncs in the last minute. Try again "
+"shortly."
 msgstr ""
+
+#, python-format
+msgid "Could not sync customer %(id)s: %(error)s."
+msgstr ""
+
+#, python-format
+msgid ""
+"Stripe has no record of customer %(id)s, so it was kept. Check that the "
+"secret key is for this site's Stripe account."
+msgstr ""
+
+#, python-format
+msgid "Synced %(count)d customer from Stripe."
+msgid_plural "Synced %(count)d customers from Stripe."
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "status"
 msgstr ""
 
 msgid "price"
+msgstr ""
+
+msgid "Stripe ID"
+msgstr ""
+
+msgid "Sync from Stripe"
+msgstr ""
+
+msgid "user"
+msgstr ""
+
+msgid "customer's Stripe ID"
 msgstr ""
 
 msgid "Stripe"
@@ -219,10 +250,6 @@ msgid "Without one, we'll send you the first invoice to pay."
 msgstr ""
 
 #, python-format
-msgid "Could not sync customer %(id)s: %(error)s."
-msgstr ""
-
-#, python-format
 msgid "No user %(name)s."
 msgstr ""
 
@@ -265,9 +292,6 @@ msgid "%(synced)d synced, %(failed)d failed."
 msgstr ""
 
 msgid "The user this Stripe customer belongs to."
-msgstr ""
-
-msgid "Stripe ID"
 msgstr ""
 
 msgid "Stripe's identifier for the customer, such as cus_123."

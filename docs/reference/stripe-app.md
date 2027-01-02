@@ -338,13 +338,34 @@ not offered. Whether a staff user sees them at all follows Django's view permiss
 `view_customer` and `view_subscription` to the staff who answer billing questions.
 
 Subscriptions are listed with their Stripe ID, user, status, product name and period end. Filter
-them by status, and search by the user's username or email address, the subscription's Stripe ID
-or the customer's. A subscription's page shows the user, both Stripe identifiers, the status
-by its label (as Stripe sent it, when this version has no label for it), the price identifier, the
-amount with its currency (`1,500 JPY` for a
-zero-decimal price, `20.00 USD` for two decimals), the billing interval, the period and whether
-it cancels at its end. Customers are listed with their user, Stripe ID and creation time, and
-searched the same way.
+them by status or by whether they cancel at the end of the period, and search by the user's
+username or email address, the subscription's Stripe ID or the customer's. The email address is
+searched only when your user model has the field `get_email_field_name()` names, so a user model
+without one searches by username alone. A subscription's page shows the user, the customer, both
+Stripe identifiers, the status by its label (as Stripe sent it, when this version has no label for
+it), the price identifier, the amount with its currency (`1,500 JPY` for a zero-decimal price,
+`20.00 USD` for two decimals), the billing interval, the period and whether it cancels at its end.
+
+Customers are listed with their user, Stripe ID and creation time, and searched the same way. A
+customer's page lists the customer's subscriptions with their status, product, price, period end
+and whether they cancel at its end, each linking to its own page, with no way to add, change or
+delete one there.
+
+Each Stripe identifier on a customer's or subscription's page links to that record in Stripe's
+dashboard, opening in a new tab. A test key (`sk_test_…` or `rk_test_…`) links to the test-mode
+dashboard, any other key to the live one.
+
+### Sync from Stripe
+
+Both lists offer a **Sync from Stripe** action, to any staff user who may view the list. It runs
+`Customer.sync()` for each selected customer, or for the customer of each selected subscription,
+the same sync as `manage.py stripe_sync --user`, so a row left stale by a missed webhook can be
+put right without a shell. It writes only what Stripe reports. A customer Stripe says it has no
+record of is kept, as `stripe_sync` keeps one without `--prune`, and named in a warning, since a
+key for another Stripe account gets the same answer. A failure to ask Stripe changes nothing and
+names the customer and the kind of error. One staff user may sync 20 customers a minute, counted
+in the project's cache like the checkout and portal limits. Customers past the limit are left as
+they were and named.
 
 Deleting a user in the user admin still removes their customer and subscriptions with them, since
 a deletion that cascades to a record asks that record's admin whether it may go. Only the app's own
