@@ -1595,3 +1595,60 @@ class TestAProjectsOwnRowComponent(OverrideCase):
         assert 'data-testid="the-projects-own-row"' in html
         assert 'class="mvp-email-rule"' not in html
         assert "Amount due" in html
+
+
+SITE_NAME = "Harbour Rowing Club"
+
+
+@pytest.fixture
+def named_site():
+    Site.objects.filter(pk=Site.objects.get_current().pk).update(name=SITE_NAME)
+    Site.objects.clear_cache()
+    yield
+    Site.objects.clear_cache()
+
+
+def footer_of(html):
+    """The part of the HTML below the email's card."""
+    return html.split("mvp-email-footer-card", 1)[1]
+
+
+class TestTheReasonForTheReceipt(ReceiptCase):
+    def test_both_bodies_name_the_site_the_subscription_is_on(
+        self, post, person, stripe, named_site
+    ):
+        invoice = invoice_payload("in_1", "cus_1")
+        stripe_has(stripe, invoice)
+
+        post(paid_invoice(invoice))
+
+        message, html = sent_receipt()
+        assert SITE_NAME in message.body
+        assert SITE_NAME in footer_of(html)
+
+
+class TestTheReasonForTheFailedPaymentEmail(FailedPaymentCase):
+    def test_both_bodies_name_the_site_the_subscription_is_on(
+        self, post, person, stripe, named_site
+    ):
+        invoice = open_invoice()
+        stripe_has(stripe, invoice)
+
+        post(failed_invoice(invoice))
+
+        message, html = sent_receipt()
+        assert SITE_NAME in message.body
+        assert SITE_NAME in footer_of(html)
+
+
+class TestTheReasonForTheTrialEndingEmail(TrialCase):
+    def test_both_bodies_name_the_site_the_subscription_is_on(
+        self, post, person, stripe, named_site
+    ):
+        stripe_holds(stripe, trialing())
+
+        post(trial_will_end(trialing()))
+
+        message, html = sent_receipt()
+        assert SITE_NAME in message.body
+        assert SITE_NAME in footer_of(html)

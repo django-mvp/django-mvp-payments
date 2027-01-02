@@ -28,3 +28,6 @@
     <p>{% blocktranslate %}To change your plan or payment details, go to <a href="{{ subscriptions_url }}">your subscriptions</a>.{% endblocktranslate %}</p>
   </c-mvp.email.note>
 {% endblock %}
+{% block footer %}
+  <p>{% blocktranslate %}You're receiving this because you have a subscription on <a href="{{ site_url }}">{{ site_name }}</a>.{% endblocktranslate %}</p>
+{% endblock %}

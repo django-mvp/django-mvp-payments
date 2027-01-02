@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 19:52-0600\n"
+"POT-Creation-Date: 2027-01-02 07:05-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -219,6 +219,10 @@ msgid "Without one, we'll send you the first invoice to pay."
 msgstr ""
 
 #, python-format
+msgid "Could not sync customer %(id)s: %(error)s."
+msgstr ""
+
+#, python-format
 msgid "No user %(name)s."
 msgstr ""
 
@@ -237,10 +241,28 @@ msgstr[0] ""
 msgstr[1] ""
 
 #, python-format
+msgid ""
+"Stripe says it has no record of %(missing)d of %(answered)d customers, so "
+"none was deleted. The secret key (STRIPE_SECRET_KEY) is probably for another "
+"Stripe account, or for test mode on a live site. Correct it and run the "
+"command again, or run it with --prune if Stripe really no longer has them."
+msgstr ""
+
+#, python-format
 msgid "Synced %(count)d customer."
 msgid_plural "Synced %(count)d customers."
 msgstr[0] ""
 msgstr[1] ""
+
+#, python-format
+msgid "Removed %(count)d customer Stripe no longer has."
+msgid_plural "Removed %(count)d customers Stripe no longer has."
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "%(synced)d synced, %(failed)d failed."
+msgstr ""
 
 msgid "The user this Stripe customer belongs to."
 msgstr ""
@@ -550,10 +572,20 @@ msgid ""
 "href=\"%(subscriptions_url)s\">update your payment details</a>."
 msgstr ""
 
+#, python-format
+msgid ""
+"You're receiving this because you have a subscription on <a "
+"href=\"%(site_url)s\">%(site_name)s</a>."
+msgstr ""
+
 msgid "Or pay the invoice now with another card"
 msgstr ""
 
 msgid "To change the card we charge from now on, update your payment details"
+msgstr ""
+
+#, python-format
+msgid "You're receiving this because you have a subscription on %(site_name)s."
 msgstr ""
 
 #, python-format
