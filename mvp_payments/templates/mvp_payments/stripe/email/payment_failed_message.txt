@@ -8,4 +8,6 @@
 {% if next_attempt %}{% translate "Update payment details" %}: {{ subscriptions_url }}
 {% translate "Or pay the invoice now with another card" %}: {{ invoice_url }}{% else %}{% translate "Pay the invoice" %}: {{ invoice_url }}
 {% translate "To change the card we charge from now on, update your payment details" %}: {{ subscriptions_url }}{% endif %}
+
+{% email_site_name as site_name %}{% blocktranslate %}You're receiving this because you have a subscription on {{ site_name }}.{% endblocktranslate %}
 {% endautoescape %}

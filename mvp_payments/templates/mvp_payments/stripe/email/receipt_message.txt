@@ -14,4 +14,6 @@
 {% if pdf_url %}{% translate "Download the invoice as a PDF" %}: {{ pdf_url }}
 {% endif %}
 {% translate "To change your plan or payment details, go to your subscriptions" %}: {{ subscriptions_url }}
+
+{% email_site_name as site_name %}{% blocktranslate %}You're receiving this because you have a subscription on {{ site_name }}.{% endblocktranslate %}
 {% endautoescape %}
