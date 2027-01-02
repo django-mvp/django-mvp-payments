@@ -183,6 +183,17 @@ subscription by their username or email address, then list every subscription in
    its Stripe identifiers, status, price, amount with its currency, and period.
 3. **Given** any staff user, including a superuser, **When** they open a customer or subscription in
    the admin, **Then** nothing in it can be added, changed or deleted.
+4. **Given** a customer with subscriptions, **When** a staff user opens the customer in the admin,
+   **Then** they see the customer's subscriptions with each one's status, product, price and period
+   end, and can open each one.
+5. **Given** a customer or subscription in the admin, **When** a staff user opens it, **Then** each
+   Stripe identifier links to that record in Stripe's dashboard, in test mode when the secret key is
+   a test key.
+6. **Given** a row left stale by a missed webhook, **When** a staff user runs "Sync from Stripe" on
+   it, **Then** the customer's subscriptions are brought into step with Stripe, a customer Stripe has
+   no record of is kept, and customers past the staff user's rate limit are left as they were.
+7. **Given** subscriptions, some of which cancel at the end of the period, **When** a staff user
+   filters by that, **Then** only those subscriptions are listed.
 
 ---
 
@@ -347,8 +358,11 @@ receiver that raises, and confirm what each answers.
   subscriptions back into step with Stripe, or one named user's, which is safe to run repeatedly
   and keeps what it has synced if it stops partway.
 - **FR-015**: The app MUST register its customers and subscriptions in the Django admin as
-  read-only for every user, searchable by the user's username and email address and filterable by
-  status.
+  read-only for every user, searchable by the user's username and, where the user model has one,
+  email address, and filterable by status and by whether they cancel at the end of the period. A
+  customer's page MUST list its subscriptions, and each Stripe identifier MUST link to Stripe's
+  dashboard. Staff who may view the records MUST be able to sync selected customers from Stripe
+  within a rate limit, without a customer Stripe has no record of being deleted.
 - **FR-016**: The demo MUST document how to forward a Stripe sandbox's webhooks to the local
   server, and MUST run without it.
 - **FR-017**: The app MUST tell a developer, through Django's system checks, when its secret key or
