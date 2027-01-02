@@ -142,14 +142,23 @@ the command, and confirm the record matches Stripe.
 1. **Given** recorded customers whose subscriptions changed on Stripe while no webhooks arrived,
    **When** the developer runs the sync command, **Then** every one of their subscriptions matches
    what Stripe holds.
-2. **Given** a recorded customer that Stripe no longer has, **When** the command runs, **Then** that
-   user is left with no current subscription.
+2. **Given** a recorded customer that Stripe no longer has, and Stripe holds at least half of the
+   customers it is asked about, **When** the command runs, **Then** that user is left with no current
+   subscription.
 3. **Given** the command is run twice in a row, **When** the second run finishes, **Then** nothing has
    changed between the two.
 4. **Given** the developer names one user, **When** the command runs, **Then** only that user's
    records are synced.
-5. **Given** Stripe cannot be reached partway through, **When** the command stops, **Then** it says so,
-   the records already synced are kept, and running it again finishes the rest.
+5. **Given** Stripe cannot be reached partway through, or refuses the key, or is rate limiting,
+   **When** the command stops, **Then** it says so, the records already synced are kept, nothing is
+   deleted, and running it again finishes the rest.
+6. **Given** Stripe answers that it has no record of most of the recorded customers, as it does for a
+   key belonging to another account or mode, **When** the command runs, **Then** it deletes no
+   customer, stops with an error that names the likely cause, and deletes them only when run again
+   with `--prune`.
+7. **Given** one customer that cannot be synced, **When** the command runs, **Then** the customers
+   after it are still synced, the failed one is named on standard error with the kind of error, and
+   the command ends with an error giving how many customers it synced and how many failed.
 
 ---
 

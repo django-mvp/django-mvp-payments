@@ -256,7 +256,10 @@ and written, so the later of two syncs writes the newer state:
 - A subscription of the customer's that Stripe no longer returns is deleted.
 - A subscription Stripe reports as ended stays, with the status Stripe gave it.
 - A customer Stripe reports as deleted, or no longer has, is deleted here with its subscriptions.
-  Nothing is changed on Stripe.
+  Nothing is changed on Stripe. Stripe answers that it has no such customer for every customer
+  when the secret key belongs to another account, or to test mode on a live site, so
+  `sync(forget_missing=False)` changes nothing on that answer and returns `False`. A customer
+  Stripe reports as deleted is still deleted. `sync()` returns `True` in every other case.
 - A product's name comes from the cached catalogue when it holds the product, and is fetched from
   Stripe, once per product, for any other, since Stripe will not include it in the subscription
   list. The name is read each time the customer is synced, so a product renamed at Stripe reaches an
@@ -288,6 +291,11 @@ Runs `Customer.sync()` for every recorded customer, one after another, and print
 synced. Run it after a period when webhooks did not arrive, such as a deploy, an expired signing
 secret or a changed address. Running it again straight away changes nothing.
 
+`--prune`
+: Deletes every customer Stripe says it has no record of, however many that is. Without it, the
+  command deletes those customers only when Stripe lacks at most half of the customers it was
+  able to ask about.
+
 `--user`
 : The `USERNAME_FIELD` value of one user, such as their username. Only that user's customer is
   synced. A name no user has, or a user with no recorded customer, stops the command with an
@@ -296,10 +304,27 @@ secret or a changed address. Running it again straight away changes nothing.
 The command also clears the cached catalogue before it syncs, so the plans page reads Stripe
 again, whether or not any customer is recorded.
 
-A customer Stripe no longer has is removed with its subscriptions, as `sync()` does. Each customer
-is synced in a transaction of its own. When Stripe cannot be asked, the command stops with an
-error that says how many customers it had synced. Those stay synced, and running the command again
-finishes the rest. The error names the kind of failure and never Stripe's message.
+A customer Stripe no longer has is removed with its subscriptions, as `sync()` does, but only after
+every customer has been asked about. A secret key for another Stripe account, or for test mode on a
+live site, gets that answer for every customer, and a deleted row cannot be recovered: it is the
+only link between a user and their Stripe customer, and the app never matches a customer to a user
+by email address. So when Stripe lacks more than half of the customers it was able to ask about,
+the command deletes none of them and stops with an error that names the likely cause. Customers
+Stripe does hold are still synced. Run it again with `--prune` once you know Stripe really no
+longer has them.
+
+Each customer is synced in a transaction of its own. A customer that cannot be synced, for example
+on a permission error from a restricted key, does not stop the customers after it. The command
+writes a line for it to standard error, with the customer's Stripe id and the kind of error, and
+when it has finished it exits with an error that says how many customers it synced and how many
+failed, so a scheduled run still reports the failure. Running it again retries only what is still
+out of step.
+
+The command stops at once, naming how many customers it had synced, only on an error that would
+hit every customer: a refused key (`stripe.AuthenticationError`), no connection to Stripe
+(`stripe.APIConnectionError`) or a rate limit (`stripe.RateLimitError`). It then deletes nothing.
+Running it again finishes the rest. Its messages name the kind of failure and never Stripe's
+message.
 
 ## The admin
 
@@ -492,8 +517,9 @@ so a project can subclass them.
 On the customer, three more methods do the Stripe calls:
 
 `Customer.make_for(user)`
-: Makes a Stripe customer for a user who has none, with their email address when they have one,
-  records it and returns it. When another request recorded one for the user first, that one is
+: Makes a Stripe customer for a user who has none, with their email address when they have one and
+  their primary key as the `user_pk` metadata, which lets someone looking at the customer in
+  Stripe find the user. The app never matches by either. Records it and returns it. When another request recorded one for the user first, that one is
   returned and the one just made is left on Stripe with nothing bought on it. Raises
   `stripe.StripeError` when Stripe cannot be asked, and records nothing.
 

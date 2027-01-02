@@ -255,7 +255,8 @@ The billing portal and the plan switch are sent back to a view of the Stripe app
 signed-in person, so the plan they just chose in the portal is already recorded, and redirects to
 this page without `?returned`: a change in the portal, such as a cancellation, awaits no payment,
 and the page shows what is current. When Stripe cannot be asked it redirects anyway, and the page
-waits for the webhook. A person with no customer is redirected without Stripe being asked, and so
+waits for the webhook. When Stripe has no record of the person's customer, `Customer.sync()` deletes
+it here. A person with no customer is redirected without Stripe being asked, and so
 is anyone who came back through it in the last ten seconds. This is what lets a development server,
 which Stripe cannot reach, show a change straight away.
 

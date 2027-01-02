@@ -248,6 +248,10 @@ class Customer(models.Model):
         stays there with nothing bought on it, and the failure is logged by its type
         alone.
 
+        Stripe is also given the user's primary key as the customer's `user_pk`
+        metadata, so a customer can be traced back to its user from Stripe's side.
+        Email is never used to match a customer to a user (ADR 0011).
+
         Args:
             user: The signed-in user. Their email address, if they have one, is given to Stripe.
 
@@ -257,7 +261,7 @@ class Customer(models.Model):
         Raises:
             stripe.StripeError: When Stripe could not be asked, or refused. Nothing is recorded.
         """  # noqa: DOC502
-        params: CustomerCreateParams = {}
+        params: CustomerCreateParams = {"metadata": {"user_pk": str(user.pk)}}
         if user.email:
             params["email"] = user.email
         stripe_client = client()
@@ -364,7 +368,7 @@ class Customer(models.Model):
         self.delete()
 
     @sensitive_variables("remote", "remote_subscriptions", "listed")
-    def sync(self) -> None:
+    def sync(self, *, forget_missing: bool = True) -> bool:
         """Bring this customer's subscriptions into step with what Stripe holds now.
 
         The only place subscription rows are written (Article XI). Stripe is asked
@@ -373,8 +377,8 @@ class Customer(models.Model):
         customer's row is locked, the subscriptions are listed once more and written, so
         two webhooks for one customer cannot write an older state over a newer one and
         the lock is never held across a slow call. When Stripe no longer has the
-        customer, the row and its subscriptions are deleted. Rows Stripe did not return
-        are deleted.
+        customer, the row and its subscriptions are deleted, unless the caller asked
+        otherwise. Rows Stripe did not return are deleted.
 
         Each subscription's price and billing period are read from its first item.
         Stripe's checkout creates subscriptions with exactly one item, and a project
@@ -382,32 +386,50 @@ class Customer(models.Model):
         subscription that lacks a field the app reads is logged and left as it was, and
         the others are still written.
 
+        Stripe answers that it has no such customer both when it deleted the customer
+        and when the secret key belongs to another account or mode, and the two cannot
+        be told apart from one answer. A caller that syncs many customers passes
+        `forget_missing=False`, so that nothing is deleted until it has seen every
+        answer.
+
         A product's name is read when its subscription is synced, so a rename at Stripe
         reaches an existing subscription the next time its customer is synced.
+
+        Args:
+            forget_missing: Whether to delete the customer and its subscriptions when
+                Stripe answers that it has no such customer. When `False`, that answer
+                changes nothing. A customer Stripe reports as deleted is always
+                forgotten.
+
+        Returns:
+            `False` when `forget_missing` is `False` and Stripe answered that it has
+            no such customer. `True` otherwise.
 
         Raises:
             stripe.StripeError: When Stripe could not be asked, or refused. Nothing changes.
         """  # noqa: DOC503
         if not Customer.objects.filter(pk=self.pk).exists():
-            return
+            return True
         stripe_client = client()
         try:
             remote = stripe_client.v1.customers.retrieve(self.stripe_id)
         except stripe.InvalidRequestError as error:
             if not is_missing(error):
                 raise
+            if not forget_missing:
+                return False
             Customer.objects.filter(pk=self.pk).delete()
-            return
+            return True
         if getattr(remote, "deleted", False):
             Customer.objects.filter(pk=self.pk).delete()
-            return
+            return True
         product_names = self.product_names(stripe_client)
 
         with transaction.atomic():
             try:
                 customer = Customer.objects.select_for_update().get(pk=self.pk)
             except Customer.DoesNotExist:
-                return
+                return True
             listed = stripe_client.v1.subscriptions.list(
                 params={"customer": customer.stripe_id, "status": "all", "limit": 100}
             )
@@ -433,6 +455,7 @@ class Customer(models.Model):
                     subscription["id"] for subscription in remote_subscriptions
                 ]
             ).delete()
+        return True
 
     @sensitive_variables()
     def product_names(self, stripe_client: stripe.StripeClient) -> dict[str, str]:
