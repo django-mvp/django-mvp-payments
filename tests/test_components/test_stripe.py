@@ -48,6 +48,11 @@ def current_subscription(**overrides):
 
 
 class TestSubscription:
+    def test_the_plan_names_the_card_as_its_heading(self, cotton_render):
+        html = cotton_render("stripe.subscription", subscription=current_subscription())
+
+        assert re.search(r"<h2[^>]*>.*Premium monthly.*</h2>", html, re.DOTALL)
+
     def test_renders_the_status_name_amount_and_frequency(self, cotton_render):
         html = cotton_render("stripe.subscription", subscription=current_subscription())
 
@@ -115,6 +120,26 @@ class TestPlansLink:
             html,
         )
         assert "/account/billing/plans/" not in html
+
+    def test_the_switch_says_it_opens_stripes_site_like_the_portal_control(
+        self, cotton_render
+    ):
+        html = cotton_render(
+            "stripe.plans-link", subscribed=True, switch_endpoint="/api/plan-switch/"
+        )
+
+        note_id = re.search(r'aria-describedby="([\w-]+)"', html).group(1)
+        assert re.search(rf'id="{note_id}"[^>]*>\s*Opens Stripe\'s own site\.', html)
+
+    def test_next_to_the_portal_control_no_id_repeats(self, cotton_render_string):
+        html = cotton_render_string(
+            '<c-stripe.plans-link subscribed switch_endpoint="/api/switch/" />'
+            '<c-stripe.portal-link endpoint="/api/portal/" />'
+        )
+
+        ids = re.findall(r'\bid="([^"]+)"', html)
+        assert len(ids) == 2
+        assert len(set(ids)) == 2
 
     def test_a_subscriber_with_no_plan_change_endpoint_is_offered_nothing(
         self, cotton_render
@@ -185,21 +210,137 @@ class TestPortalLink:
             r'<p hidden role="alert" data-mvp-payments-portal-link-stale', html
         )
 
-    def test_given_no_endpoint_it_states_the_provider_manages_it_and_renders_no_control(
+    def test_given_no_endpoint_it_states_stripe_manages_it_and_renders_no_control(
         self, cotton_render
     ):
         html = cotton_render("stripe.portal-link", endpoint=None)
 
         assert "<button" not in html
-        assert "provider" in html.lower()
+        assert "managed on Stripe's site" in html
         assert "cannot be reached" in html.lower()
+
+    def test_the_control_says_it_opens_stripes_site(self, cotton_render):
+        html = cotton_render("stripe.portal-link", endpoint="/api/portal/")
+
+        note_id = re.search(r'aria-describedby="([\w-]+)"', html).group(1)
+        assert re.search(rf'id="{note_id}"[^>]*>\s*Opens Stripe\'s own site\.', html)
+
+
+class TestTheWordsAVisitorReads:
+    """The parts are in the ``stripe`` namespace, so they name Stripe."""
+
+    def test_no_part_calls_stripe_the_provider(self, cotton_render):
+        rendered = [
+            cotton_render("stripe.portal-link", endpoint="/api/portal/"),
+            cotton_render("stripe.portal-link", endpoint=None),
+            cotton_render(
+                "stripe.plans-link", subscribed=True, switch_endpoint="/api/switch/"
+            ),
+            cotton_render(
+                "stripe.provider-return", state={"attempt": 1, "poll_url": "/b/?r=2"}
+            ),
+            cotton_render("stripe.provider-return", state={"attempt": 5, "poll_url": None}),
+        ]
+
+        for html in rendered:
+            assert "provider" not in html.lower()
 
 
 class TestNoSubscription:
-    def test_renders_one_line_given_nothing(self, cotton_render):
+    def test_a_short_heading_and_a_supporting_line_like_the_other_empty_states(
+        self, cotton_render
+    ):
         html = cotton_render("stripe.no-subscription")
 
+        assert re.search(r"<h\d[^>]*>\s*No subscription\s*</h\d>", html)
         assert "You don't have an active subscription." in html
+
+
+def plans_on_offer(intervals=("month", "year")):
+    """What ``{% stripe_plans %}`` returns, for one plan at each interval given."""
+    prices = [
+        {
+            "id": f"price_{interval}",
+            "unit_amount": 1000,
+            "currency": "usd",
+            "recurring": {"interval": interval, "interval_count": 1},
+            "product": {"id": "prod_1", "name": "Team", "marketing_features": []},
+            "sign_in_url": "/accounts/login/",
+        }
+        for interval in intervals
+    ]
+    return {
+        "prices": prices,
+        "intervals": [
+            {"key": f"{interval}_1", "label": interval.title()} for interval in intervals
+        ],
+        "first_interval": f"{intervals[0]}_1",
+        "held": [],
+        "ready": "",
+        "signed_in": True,
+        "login_url": "/accounts/login/",
+        "checkout_url": "/checkout/",
+        "subscriptions_url": "/account/subscription/",
+        "return_to": "/plans/",
+        "id_prefix": "mvp-payments",
+    }
+
+
+class TestPlans:
+    def test_two_on_one_page_share_no_id_and_no_radio_group(self, cotton_render_string):
+        html = cotton_render_string(
+            '<c-stripe.plans :plans="plans" />'
+            '<c-stripe.plans :plans="plans" prefix="compare" />',
+            context={"plans": plans_on_offer()},
+        )
+
+        ids = re.findall(r'\bid="([^"]+)"', html)
+        assert ids
+        assert len(ids) == len(set(ids))
+        assert set(re.findall(r'name="([^"]+-interval)"', html)) == {
+            "mvp-payments-interval",
+            "compare-interval",
+        }
+        for described in re.findall(r'aria-describedby="([^"]+)"', html):
+            assert ids.count(described) == 1
+
+    def test_each_card_is_anchored_by_its_prefix_and_its_price(self, cotton_render):
+        html = cotton_render("stripe.plans", plans=plans_on_offer(), prefix="compare")
+
+        assert 'id="compare-price_month"' in html
+        assert 'id="compare-price_year"' in html
+
+    def test_under_frequency_headings_the_plans_are_one_level_below(
+        self, cotton_render
+    ):
+        html = cotton_render("stripe.plans", plans=plans_on_offer())
+
+        assert re.findall(r"<h2[^>]*>\s*([^<]+?)\s*</h2>", html) == ["Month", "Year"]
+        assert len(re.findall(r"<h3[^>]*>", html)) == 2
+
+    def test_with_one_frequency_the_plans_are_the_first_level_below_the_page(
+        self, cotton_render
+    ):
+        html = cotton_render("stripe.plans", plans=plans_on_offer(("month",)))
+
+        assert len(re.findall(r"<h2[^>]*>", html)) == 1
+        assert "<h3" not in html
+
+    def test_the_switch_is_hidden_until_alpine_shows_it(self, cotton_render):
+        html = cotton_render("stripe.plans", plans=plans_on_offer())
+
+        switch = re.search(r'<[^>]*role="radiogroup"[^>]*>', html).group(0)
+        assert re.search(r"\shidden(\s|>)", switch)
+        assert 'x-bind:hidden="false"' in switch
+
+    def test_a_plan_the_reader_has_says_so_in_words_not_a_tooltip(self, cotton_render):
+        plans = {**plans_on_offer(("month",)), "held": ["price_month"]}
+
+        html = cotton_render("stripe.plans", plans=plans)
+
+        assert "You already have this plan." in html
+        assert "subscribed" not in html.lower()
+        assert "title=" not in html
 
 
 class TestPlansUnavailable:

@@ -1,6 +1,7 @@
 // Posts each portal-link control to its endpoint and follows the address returned,
 // revealing the control's hidden failure message on any failure (ADR 0005), or its
-// "reload" message when the page has outlived the session.
+// "reload" message when the page has outlived the session. The button is disabled and
+// marked busy while the request runs, so a second click cannot open a second session.
 // Loaded as a plain static file, with no build step (Article XII).
 
 // The token Django checks is the one in its cookie now, not the one the page
@@ -20,7 +21,8 @@ function currentCsrfToken(fallback) {
 // it polls for a payment that has just been made.
 document.addEventListener("click", (event) => {
   const link = event.target.closest("[data-mvp-payments-portal-link]");
-  if (!link || !event.target.closest("button")) return;
+  const button = event.target.closest("button");
+  if (!link || !button || button.disabled) return;
 
   const failure = link.querySelector("[data-mvp-payments-portal-link-failure]");
   const stale = link.querySelector("[data-mvp-payments-portal-link-stale]");
@@ -28,6 +30,14 @@ document.addEventListener("click", (event) => {
   failure.hidden = true;
   // Absent from markup a project wrote before this message existed.
   if (stale) stale.hidden = true;
+
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  // Only a failure gives the button back: on success the reader is leaving the page.
+  const release = () => {
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+  };
 
   fetch(link.dataset.endpoint, {
     method: "POST",
@@ -39,6 +49,7 @@ document.addEventListener("click", (event) => {
       // and reloading it is what helps.
       if (stale && (response.status === 403 || response.redirected)) {
         stale.hidden = false;
+        release();
         return null;
       }
       if (!response.ok) throw new Error("billing portal request failed");
@@ -51,5 +62,6 @@ document.addEventListener("click", (event) => {
     })
     .catch(() => {
       failure.hidden = false;
+      release();
     });
 });

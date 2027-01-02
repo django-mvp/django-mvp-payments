@@ -1,5 +1,6 @@
 {% load i18n %}
 {# @description States that the reader has no current subscription. Takes no props. #}
 {# The backend reports "never subscribed" and "subscription ended" alike, so this names neither (FS-002). #}
-{% translate "You don't have an active subscription." as heading %}
-<c-mvp.page.list.empty icon="info" heading="{{ heading }}" />
+{% translate "No subscription" as heading %}
+{% translate "You don't have an active subscription." as message %}
+<c-mvp.page.list.empty icon="info" heading="{{ heading }}" message="{{ message }}" />

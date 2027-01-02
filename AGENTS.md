@@ -67,8 +67,9 @@ output rather than raising, so a renamed directory breaks every tag in the names
 error anywhere. `tests/test_app.py` asserts the directory exists for that reason.
 
 Where a component needs JavaScript of its own, it ships as a static file under
-`mvp_payments/static/` and is included by the host project. A provider's own library is never
-emitted, vendored or served from here.
+`mvp_payments/static/` and the component sends its `<script>` tag to the page's head through
+django-mvp's head portal (`<c-portal to="head">`), which writes it once per page. A provider's own
+library is never emitted, vendored or served from here.
 
 ## Releasing
 

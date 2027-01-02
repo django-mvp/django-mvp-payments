@@ -133,6 +133,26 @@ class BillingEmail:
             "subscription"
         )
 
+    @staticmethod
+    def payments_of(
+        stripe_client: stripe.StripeClient, invoice_id: str, expand: list[str]
+    ) -> list[dict[str, Any]]:
+        """List the payments made or tried against an invoice, newest first.
+
+        Args:
+            stripe_client: The client to ask Stripe with.
+            invoice_id: The invoice.
+            expand: What to expand on each payment.
+
+        Returns:
+            Each payment's ``payment`` as Stripe states it: its type and the payment
+            intent or charge behind it.
+        """
+        payments = stripe_client.v1.invoice_payments.list(
+            params={"invoice": invoice_id, "expand": expand}
+        )
+        return [payment.to_dict()["payment"] for payment in payments.data]
+
     def plan_name(
         self, subscription_id: str, lines: list[Any], products: dict[str, str]
     ) -> str:
@@ -204,20 +224,36 @@ class ReceiptEmail(BillingEmail):
 
     It states what the paid invoice states: each line with the period it covers, the
     subtotal, the discounts and taxes, and the amount paid, with Stripe's own total
-    beside it when a credit balance made the two differ. Nothing is summed or converted.
+    beside it when a credit balance made the two differ, and the brand and last four
+    digits of the card charged. Nothing is summed or converted.
     """
 
     event_type = "invoice.paid"
     setting = "STRIPE_EMAIL_RECEIPT"
     prefix = "receipt"
 
+    #: How each card brand Stripe reports is written. A brand missing here is left out
+    #: and the card is named by its digits alone.
+    CARD_BRANDS: ClassVar[dict[str, str]] = {
+        "amex": "American Express",
+        "cartes_bancaires": "Cartes Bancaires",
+        "diners": "Diners Club",
+        "discover": "Discover",
+        "eftpos_au": "eftpos",
+        "interac": "Interac",
+        "jcb": "JCB",
+        "mastercard": "Mastercard",
+        "unionpay": "UnionPay",
+        "visa": "Visa",
+    }
+
     def fetch(self) -> dict[str, Any] | None:
         """Retrieve the invoice with every one of its lines.
 
         Returns:
-            The invoice, its lines, the name of each product on them and the name of
-            each tax rate on it, or ``None`` when the invoice bills no subscription or
-            nothing was paid.
+            The invoice, its lines, the name of each product on them, the name of
+            each tax rate on it and the card charged, or ``None`` when the invoice bills
+            no subscription or nothing was paid.
         """
         stripe_client = client()
         invoice = stripe_client.v1.invoices.retrieve(
@@ -249,6 +285,57 @@ class ReceiptEmail(BillingEmail):
                 rate: stripe_client.v1.tax_rates.retrieve(rate).display_name
                 for rate in tax_rate_ids
             },
+            "card": self.card_charged(stripe_client, invoice["id"]),
+        }
+
+    def card_charged(
+        self, stripe_client: stripe.StripeClient, invoice_id: str
+    ) -> dict[str, str] | None:
+        """Find the card the invoice's payment was taken from.
+
+        Args:
+            stripe_client: The client to ask Stripe with.
+            invoice_id: The paid invoice.
+
+        Returns:
+            The card's ``brand`` and ``last4`` from the charge of the invoice's first
+            payment made by card, or ``None`` when no card paid it, such as a bank
+            debit or a credit balance.
+        """
+        for payment in self.payments_of(
+            stripe_client,
+            invoice_id,
+            ["data.payment.payment_intent.latest_charge", "data.payment.charge"],
+        ):
+            charge = payment.get("charge") or (payment.get("payment_intent") or {}).get(
+                "latest_charge"
+            )
+            if not isinstance(charge, dict) or charge.get("status") != "succeeded":
+                continue
+            details = charge.get("payment_method_details") or {}
+            card = details.get("card") or {}
+            if details.get("type") == "card" and card.get("last4"):
+                return {"brand": card.get("brand") or "", "last4": card["last4"]}
+        return None
+
+    def card_words(self, card: dict[str, str] | None) -> str | None:
+        """Name the card charged as a reader knows it.
+
+        Args:
+            card: What :meth:`card_charged` found.
+
+        Returns:
+            "Visa ending 4242", or "Card ending 4242" for a brand not in
+            :attr:`CARD_BRANDS`, or ``None`` without a card.
+        """
+        if card is None:
+            return None
+        brand = self.CARD_BRANDS.get(card["brand"])
+        if brand is None:
+            return _("Card ending %(last4)s") % {"last4": card["last4"]}
+        return _("%(brand)s ending %(last4)s") % {
+            "brand": brand,
+            "last4": card["last4"],
         }
 
     def label(self, line: Any, products: dict[str, str]) -> str:
@@ -309,7 +396,8 @@ class ReceiptEmail(BillingEmail):
         Returns:
             The base context with the plan, the invoice's number, the date it was paid,
             its lines, discounts and taxes, the subtotal, what was paid, Stripe's total
-            when it differs from that, and the links to the invoice and its PDF.
+            when it differs from that, the card charged (``None`` when no card paid)
+            and the links to the invoice and its PDF.
         """
         invoice = data["invoice"]
         currency = invoice["currency"]
@@ -346,6 +434,7 @@ class ReceiptEmail(BillingEmail):
             if invoice["total"] != invoice["amount_paid"]
             else None,
             "total": Money(invoice["amount_paid"], currency),
+            "card": self.card_words(data["card"]),
             "invoice_url": invoice["hosted_invoice_url"],
             "pdf_url": invoice.get("invoice_pdf"),
         }
@@ -354,30 +443,62 @@ class ReceiptEmail(BillingEmail):
 class PaymentFailedEmail(BillingEmail):
     """The email for a subscription invoice whose payment Stripe reports failed.
 
-    It states what the open invoice states: the plan, the amount due and, when Stripe
+    It states what the invoice states: the plan, the amount due, why the card was
+    declined when Stripe's reason is one a cardholder may be told, and, when Stripe
     will try again, when. With a next attempt the person is first offered the page
     where they update their payment details and second the hosted invoice. With none
-    the hosted invoice comes first, because Stripe will not try again.
+    the hosted invoice comes first, because Stripe will not try again. An invoice the
+    last attempt marked uncollectible can still be paid on its hosted page, so it is
+    emailed as one with no next attempt.
     """
 
     event_type = "invoice.payment_failed"
     setting = "STRIPE_EMAIL_PAYMENT_FAILED"
     prefix = "payment_failed"
 
+    #: The decline reasons a cardholder may be told, by Stripe's code. Any other reason
+    #: is left out, above all the ones Stripe asks never to reveal, such as a card
+    #: reported lost or stolen or a payment it suspects is fraudulent, which read as no
+    #: reason at all.
+    DECLINE_REASONS: ClassVar[dict[str, Callable[[], str]]] = {
+        "expired_card": lambda: _("Your card has expired."),
+        "insufficient_funds": lambda: _("Your card didn't have enough funds."),
+        "card_velocity_exceeded": lambda: _(
+            "The payment would have gone over your card's limit."
+        ),
+        "withdrawal_count_limit_exceeded": lambda: _(
+            "The payment would have gone over your card's limit."
+        ),
+        "card_not_supported": lambda: _(
+            "Your card doesn't support this kind of payment."
+        ),
+        "currency_not_supported": lambda: _(
+            "Your card doesn't support payments in this currency."
+        ),
+        "authentication_required": lambda: _(
+            "Your bank needs you to confirm the payment."
+        ),
+        "processing_error": lambda: _("There was an error while processing your card."),
+    }
+
+    #: The invoice statuses a failed payment is emailed for: both can still be paid.
+    PAYABLE = ("open", "uncollectible")
+
     def fetch(self) -> dict[str, Any] | None:
         """Retrieve the invoice.
 
         Returns:
-            The invoice, the subscription it bills and the name of the product on its
-            first line, or ``None`` unless the invoice is open and bills a
-            subscription: a paid, void or uncollectible invoice is not emailed.
+            The invoice, the subscription it bills, the name of the product on its
+            first line and Stripe's code for the latest decline, or ``None`` unless the
+            invoice is open or uncollectible and bills a subscription: a paid or void
+            invoice is not emailed.
         """
         stripe_client = client()
         invoice = stripe_client.v1.invoices.retrieve(
             self.event.data.object["id"]
         ).to_dict()
         subscription_id = self.subscription_of(invoice)
-        if not subscription_id or invoice["status"] != "open":
+        if not subscription_id or invoice["status"] not in self.PAYABLE:
             return None
         lines = (invoice.get("lines") or {}).get("data") or []
         product_ids = {
@@ -388,7 +509,33 @@ class PaymentFailedEmail(BillingEmail):
             "subscription_id": subscription_id,
             "lines": lines,
             "products": Catalogue.product_names(stripe_client, product_ids),
+            "decline_code": self.decline_code(stripe_client, invoice["id"]),
         }
+
+    def decline_code(
+        self, stripe_client: stripe.StripeClient, invoice_id: str
+    ) -> str | None:
+        """Find Stripe's code for why the invoice's latest payment attempt failed.
+
+        Args:
+            stripe_client: The client to ask Stripe with.
+            invoice_id: The invoice.
+
+        Returns:
+            The decline code of the newest failed attempt, otherwise its error code,
+            or ``None`` when Stripe states neither.
+        """
+        for payment in self.payments_of(
+            stripe_client, invoice_id, ["data.payment.payment_intent"]
+        ):
+            intent = payment.get("payment_intent")
+            error = (
+                intent.get("last_payment_error") if isinstance(intent, dict) else None
+            ) or {}
+            code = error.get("decline_code") or error.get("code")
+            if code:
+                return str(code)
+        return None
 
     def context(self, user: Any, data: dict[str, Any]) -> dict[str, Any]:
         """Build what the failed payment's templates read.
@@ -398,11 +545,14 @@ class PaymentFailedEmail(BillingEmail):
             data: What :meth:`fetch` returned.
 
         Returns:
-            The base context with the plan, the invoice's number, the amount due, when
-            Stripe tries again (``None`` when it will not) and the link to the invoice.
+            The base context with the plan, the invoice's number, the amount due, why
+            the card was declined (``None`` unless :attr:`DECLINE_REASONS` holds the
+            reason), when Stripe tries again (``None`` when it will not) and the link to
+            the invoice.
         """
         invoice = data["invoice"]
         attempt = invoice.get("next_payment_attempt")
+        reason = self.DECLINE_REASONS.get(data["decline_code"] or "")
         return {
             **super().context(user, data),
             "plan": self.plan_name(
@@ -410,6 +560,7 @@ class PaymentFailedEmail(BillingEmail):
             ),
             "number": invoice.get("number"),
             "amount": Money(invoice["amount_due"], invoice["currency"]),
+            "decline_reason": reason() if reason else None,
             "next_attempt": from_epoch(attempt) if attempt else None,
             "invoice_url": invoice["hosted_invoice_url"],
         }

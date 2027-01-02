@@ -521,6 +521,96 @@ def invoice_payload(
     }
 
 
+def card_charge_payload(
+    stripe_id: str,
+    *,
+    brand: str = "visa",
+    last4: str = "4242",
+    status: str = "succeeded",
+    method_type: str = "card",
+) -> dict:
+    """Build a Stripe charge taken from a card.
+
+    Args:
+        stripe_id: The charge's identifier.
+        brand: The card's brand, as Stripe names it.
+        last4: The card number's last four digits.
+        status: The charge's status.
+        method_type: The kind of payment method, ``card`` unless testing another.
+
+    Returns:
+        The object as Stripe returns it.
+    """
+    details: dict = {"type": method_type}
+    if method_type == "card":
+        details["card"] = {"brand": brand, "last4": last4}
+    return {
+        "id": stripe_id,
+        "object": "charge",
+        "status": status,
+        "payment_method_details": details,
+    }
+
+
+def declined_intent_payload(
+    stripe_id: str, *, code: str = "card_declined", decline_code: str | None = None
+) -> dict:
+    """Build a Stripe payment intent whose last attempt was declined.
+
+    Args:
+        stripe_id: The payment intent's identifier.
+        code: The error's code.
+        decline_code: The issuer's reason for a declined card, or ``None``.
+
+    Returns:
+        The object as Stripe returns it.
+    """
+    return {
+        "id": stripe_id,
+        "object": "payment_intent",
+        "status": "requires_payment_method",
+        "last_payment_error": {
+            "type": "card_error",
+            "code": code,
+            "decline_code": decline_code,
+        },
+    }
+
+
+def invoice_payment_payload(
+    stripe_id: str,
+    invoice: str,
+    *,
+    payment_intent: dict | None = None,
+    charge: dict | None = None,
+    status: str = "paid",
+) -> dict:
+    """Build one of the payments Stripe lists against an invoice, with what is behind it
+    expanded.
+
+    Args:
+        stripe_id: The invoice payment's identifier.
+        invoice: The invoice it is for.
+        payment_intent: The payment intent behind it, expanded.
+        charge: The charge behind it, for a payment with no payment intent.
+        status: The invoice payment's status.
+
+    Returns:
+        The object as Stripe returns it.
+    """
+    return {
+        "id": stripe_id,
+        "object": "invoice_payment",
+        "invoice": invoice,
+        "status": status,
+        "payment": {
+            "type": "payment_intent" if payment_intent is not None else "charge",
+            "payment_intent": payment_intent,
+            "charge": charge,
+        },
+    }
+
+
 def checkout_session_payload(
     stripe_id: str,
     *,

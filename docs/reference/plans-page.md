@@ -38,8 +38,10 @@ Each card shows the product's name, the price's amount in its own currency, how 
 the product's description and its marketing features. A product with no description or no
 features shows neither, and nothing stands in their place. Text that comes from Stripe is
 escaped. When the prices have more than one billing frequency, a switch above the cards chooses
-which frequency is shown, and without JavaScript every frequency is shown, each under its own
-heading.
+which frequency is shown. Each frequency has an `<h2>` heading, hidden from sight once the switch
+names it but always there for a screen reader, and the plan names under it are `<h3>`. With one
+frequency there is no frequency heading and the plan names are `<h2>`. Without JavaScript every
+frequency is shown, each under its heading, and the switch, which would do nothing, stays hidden.
 
 Two states stand in for the cards:
 
@@ -59,7 +61,7 @@ Each card ends in one control, which depends on who is looking:
 |---|---|
 | Not signed in | A link to the price's `sign_in_url`: `login_url` with `next` set to this page, `?plan=<price id>` and the card's anchor, so signing in lands on the plan they picked. A `LOGIN_URL` that has a query of its own keeps it |
 | Signed in | A form that posts `price` and `return_to` to [`CheckoutView`](stripe-app.md), which sends them to Stripe's checkout page |
-| Holds the plan | A link to the user subscriptions page. A plan whose subscription has ended is offered again |
+| Holds the plan | The words "You already have this plan." and a link to the user subscriptions page. The card's badge reads "Current". Neither says the person is subscribed, since the subscription may be past due or paused. A plan whose subscription has ended is offered again |
 
 The picked plan's billing frequency is selected when the page opens and its card is the target of
 the anchor. The card carries the words "Your choice", and its button's text for a screen reader says
@@ -82,13 +84,19 @@ are described in [the Stripe app reference](stripe-app.md#the-catalogue).
 The page is built from parts that each work on their own, so a project can draw the plans on a page
 of its own, with the same parts or with its own markup for some of them.
 
-`<c-stripe.plans :plans="plans" />`
-: Every plan on offer, one card per price, behind the frequency switch.
+`<c-stripe.plans :plans="plans" prefix="..." />`
+: Every plan on offer, one card per price, behind the frequency switch. `prefix`, optional, starts
+  every id the part writes and the switch's radio name: the card ids (`<prefix>-<price id>`), the
+  checkout note (`<prefix>-checkout-note`) and `<prefix>-interval`. It defaults to `plans.id_prefix`,
+  `mvp-payments`. Give each further `<c-stripe.plans>` on a page its own prefix, so the switches do
+  not join into one radio group and every id stays unique. The sign-in return anchors to a card by
+  the default prefix.
 
-`<c-stripe.plan-card :price="price" :plans="plans" />`
+`<c-stripe.plan-card :price="price" :plans="plans" prefix="..." level="..." />`
 : One plan: the product's name, the price, the description, the features and the way to buy it.
   A plan the signed-in person already holds carries a badge, and a plan they picked before signing
-  in stands out.
+  in stands out. `prefix` starts the card's id as above. `level` is the heading level of the
+  product's name, `2` unless given.
 
 `<c-stripe.plan-price :price="price" />`
 : A price's amount and how often it bills.
@@ -101,7 +109,8 @@ of its own, with the same parts or with its own markup for some of them.
   address. A visitor who is not signed in gets a link to sign in that brings them back to the page
   with the plan they picked marked. A person who holds the plan gets a link to their user
   subscriptions page. The control is described by the element with id
-  `mvp-payments-checkout-note`, which the page must carry. `<c-stripe.plans>` draws it. A page
+  `<prefix>-checkout-note`, `mvp-payments-checkout-note` unless `prefix` is given, which the page
+  must carry. `<c-stripe.plans>` draws it. A page
   that places this part itself draws it too.
 
 `<c-stripe.no-plans />` and `<c-stripe.plans-unavailable />`
@@ -129,7 +138,11 @@ below returns the same dictionary for any template.
   otherwise the shortest.
 
 `held`
-: The price ids the signed-in person currently subscribes to. Empty for a visitor.
+: The price ids of the signed-in person's current subscriptions, in whatever state. Empty for a
+  visitor.
+
+`id_prefix`
+: The start of the ids the parts write when given no `prefix`: `mvp-payments`.
 
 `ready`
 : The price id the visitor picked before signing in, read from `?plan=` on the address.

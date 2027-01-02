@@ -2,8 +2,12 @@
 {# @description The way to buy one plan: checkout for a signed-in person, sign-in first for anyone else, and the user subscriptions page for a plan they already hold. #}
 {# @prop price:text | description:"A price from `plans.prices`, with its product expanded." | required #}
 {# @prop plans:text | description:"What {% stripe_plans %} returns." | required #}
-<c-vars price plans />
+{# @prop prefix:text | description:"The plans part's prefix, whose checkout note describes the control. Defaults to plans.id_prefix." #}
+{# A held plan may be past due, unpaid, incomplete or paused, so the note says the reader has it, never that they are subscribed. #}
+<c-vars price plans prefix="" />
+{% with id_prefix=prefix|default:plans.id_prefix %}
 {% if price.id in plans.held %}
+  <p class="pb-2 text-sm text-base-content/70">{% translate "You already have this plan." %}</p>
   <c-button href="{{ plans.subscriptions_url }}" text="{% translate 'Manage' %}" outline block>
     <span class="sr-only">{% blocktranslate with name=price.product.name %}your {{ name }} subscription{% endblocktranslate %}</span>
   </c-button>
@@ -13,7 +17,7 @@
     <input type="hidden" name="price" value="{{ price.id }}">
     <input type="hidden" name="return_to" value="{{ plans.return_to }}">
     <c-button type="submit" variant="primary" block text="{% translate 'Choose' %}"
-              aria-describedby="mvp-payments-checkout-note">
+              aria-describedby="{{ id_prefix }}-checkout-note">
       <span class="sr-only">{{ price.product.name }}, {{ price|price_frequency }}{% if price.id == plans.ready %}, {% translate 'your choice' %}{% endif %}</span>
     </c-button>
   </form>
@@ -22,7 +26,8 @@
             variant="primary"
             block
             text="{% translate 'Choose' %}"
-            aria-describedby="mvp-payments-checkout-note">
+            aria-describedby="{{ id_prefix }}-checkout-note">
     <span class="sr-only">{{ price.product.name }}, {{ price|price_frequency }}{% if price.id == plans.ready %}, {% translate 'your choice' %}{% endif %}</span>
   </c-button>
 {% endif %}
+{% endwith %}

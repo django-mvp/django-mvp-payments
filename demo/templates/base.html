@@ -1,6 +1,3 @@
 {% extends "mvp/base.html" %}
-{% load static %}
 {# page_view.html extends "base.html" by that name, so the demo supplies one. #}
-{% block extra_js %}
-  <script defer src="{% static 'mvp_payments/stripe/billing_portal.js' %}"></script>
-{% endblock extra_js %}
+{# It loads no script of the package's: the components bring their own. #}

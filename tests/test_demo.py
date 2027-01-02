@@ -259,7 +259,7 @@ class TestSeedDemoCommand:
 
         assert stripe_fake.requests == []
         for price in Catalogue.prices():
-            assert f'id="{price["id"]}"' in content
+            assert f'id="mvp-payments-{price["id"]}"' in content
 
     def test_the_regular_users_own_plan_is_marked_as_theirs(self, client, stripe_fake):
         call_command("seed_demo")

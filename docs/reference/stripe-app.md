@@ -472,7 +472,7 @@ replace. A run of new accounts is not something one person's limit can stop: thr
 that.
 
 The portal view opens the portal's home. The plan-switch view opens the plan-change screen for the
-person's subscription, or the portal's home when they have several. Both send the reader back
+person's subscription, or the portal's home when they have several current subscriptions. Both send the reader back
 through the return view.
 
 `BillingReturnView` runs `Customer.sync()` for the signed-in person's customer, so a change made in
@@ -502,8 +502,10 @@ On the customer, three more methods do the Stripe calls:
   Stripe cannot be asked.
 
 `Customer.plan_change_flow(return_url)`
-: The `flow_data` that opens the plan-change screen for the customer's one subscribed
-  subscription, or `None` when they have none or more than one.
+: The `flow_data` that opens the plan-change screen for the customer's one current subscription
+  when it is subscribed, or `None` otherwise: with no subscribed subscription, and with more than
+  one current subscription even if only one is subscribed, since the user subscriptions page lists
+  them all.
 
 ## The webhook
 

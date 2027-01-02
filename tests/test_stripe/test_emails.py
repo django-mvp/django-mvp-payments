@@ -29,10 +29,13 @@ from tests.factories import (
     UserFactory,
 )
 from tests.stripe_fake import (
+    card_charge_payload,
     customer_payload,
+    declined_intent_payload,
     event_payload,
     invoice_line_payload,
     invoice_payload,
+    invoice_payment_payload,
     price_payload,
     product_payload,
     subscription_payload,
@@ -334,13 +337,14 @@ class ReceiptCase:
         settings.MVP_PAYMENTS = {**settings.MVP_PAYMENTS, "STRIPE_EMAIL_RECEIPT": True}
 
 
-def stripe_has(stripe, invoice, pages=None):
-    """Let the fake answer for an invoice and the pages of its lines."""
+def stripe_has(stripe, invoice, pages=None, payments=None):
+    """Let the fake answer for an invoice, the pages of its lines and its payments."""
     stripe.respond("GET", f"/v1/invoices/{invoice['id']}", invoice)
     stripe.respond_with_pages(
         f"/v1/invoices/{invoice['id']}/lines",
         pages if pages is not None else [invoice["lines"]["data"]],
     )
+    stripe.respond_with_list("/v1/invoice_payments", payments or [])
 
 
 def paid_invoice(invoice, stripe_id="evt_1"):
@@ -476,6 +480,101 @@ class TestTheReceipt(ReceiptCase):
         message, _ = sent_receipt()
         assert str(Money(2000, "jpy")) in message.body
         assert str(Money(2000, "usd")) not in message.body
+
+
+class TestTheCardOnTheReceipt(ReceiptCase):
+    def test_it_names_the_brand_and_last_four_digits_of_the_card_charged(
+        self, post, person, stripe
+    ):
+        invoice = invoice_payload("in_1", "cus_1")
+        charge = card_charge_payload("ch_1", brand="visa", last4="4242")
+        intent = {"id": "pi_1", "object": "payment_intent", "latest_charge": charge}
+        stripe_has(
+            stripe,
+            invoice,
+            payments=[invoice_payment_payload("inpay_1", "in_1", payment_intent=intent)],
+        )
+
+        post(paid_invoice(invoice))
+
+        message, html = sent_receipt()
+        assert "Paid with: Visa ending 4242" in message.body
+        assert "Visa ending 4242" in html
+        (asked,) = [
+            params
+            for method, path, params in stripe.requests
+            if path == "/v1/invoice_payments"
+        ]
+        assert asked["invoice"] == ["in_1"]
+
+    def test_a_charge_with_no_payment_intent_names_its_card_too(
+        self, post, person, stripe
+    ):
+        invoice = invoice_payload("in_1", "cus_1")
+        charge = card_charge_payload("ch_1", brand="mastercard", last4="4444")
+        stripe_has(
+            stripe,
+            invoice,
+            payments=[invoice_payment_payload("inpay_1", "in_1", charge=charge)],
+        )
+
+        post(paid_invoice(invoice))
+
+        message, html = sent_receipt()
+        for text in (message.body, html):
+            assert "Mastercard ending 4444" in text
+
+    def test_a_brand_it_does_not_know_is_named_by_the_digits_alone(
+        self, post, person, stripe
+    ):
+        invoice = invoice_payload("in_1", "cus_1")
+        charge = card_charge_payload("ch_1", brand="somecard", last4="1881")
+        stripe_has(
+            stripe,
+            invoice,
+            payments=[invoice_payment_payload("inpay_1", "in_1", charge=charge)],
+        )
+
+        post(paid_invoice(invoice))
+
+        message, html = sent_receipt()
+        for text in (message.body, html):
+            assert "Card ending 1881" in text
+            assert "somecard" not in text
+
+    @pytest.mark.parametrize(
+        "payments",
+        [
+            [],
+            [
+                invoice_payment_payload(
+                    "inpay_1",
+                    "in_1",
+                    charge=card_charge_payload("ch_1", method_type="sepa_debit"),
+                )
+            ],
+            [
+                invoice_payment_payload(
+                    "inpay_1",
+                    "in_1",
+                    charge=card_charge_payload("ch_1", last4="0002", status="failed"),
+                )
+            ],
+        ],
+        ids=["no payment", "not a card", "a failed charge"],
+    )
+    def test_without_a_card_charged_no_card_is_named(
+        self, post, person, stripe, payments
+    ):
+        invoice = invoice_payload("in_1", "cus_1")
+        stripe_has(stripe, invoice, payments=payments)
+
+        post(paid_invoice(invoice))
+
+        message, html = sent_receipt()
+        for text in (message.body, html):
+            assert "Paid with" not in text
+            assert "ending" not in text
 
 
 class TestTheLines(ReceiptCase):
@@ -829,16 +928,110 @@ class TestTheFailedPaymentEmail(FailedPaymentCase):
         assert str(Money(2000, "usd")) in message.body
 
 
+THE_PLAIN_FIRST_LINE = (
+    f"Hi Pat, we couldn't take your payment of {Money(2000, 'usd')} for Team."
+)
+
+
+def declined(decline_code=None, code="card_declined"):
+    """The invoice's one payment, declined for the reason given."""
+    intent = declined_intent_payload("pi_1", code=code, decline_code=decline_code)
+    return [
+        invoice_payment_payload(
+            "inpay_1", "in_1", payment_intent=intent, status="open"
+        )
+    ]
+
+
+class TestTheDeclineReason(FailedPaymentCase):
+    @pytest.mark.parametrize(
+        ("decline_code", "code", "words"),
+        [
+            ("insufficient_funds", "card_declined", "Your card didn't have enough funds."),
+            (None, "expired_card", "Your card has expired."),
+            ("expired_card", "expired_card", "Your card has expired."),
+        ],
+        ids=["a decline code", "an error code alone", "both"],
+    )
+    def test_a_reason_a_cardholder_may_be_told_is_given(
+        self, post, person, stripe, decline_code, code, words
+    ):
+        invoice = open_invoice()
+        stripe_has(stripe, invoice, payments=declined(decline_code, code))
+
+        post(failed_invoice(invoice))
+
+        message, html = sent_receipt()
+        for text in (message.body, html):
+            assert words in text
+
+    @pytest.mark.parametrize(
+        "decline_code",
+        [
+            "fraudulent",
+            "lost_card",
+            "stolen_card",
+            "merchant_blacklist",
+            "pickup_card",
+            "restricted_card",
+            "security_violation",
+            "generic_decline",
+            "do_not_honor",
+        ],
+    )
+    def test_any_other_reason_is_left_out_and_the_email_still_goes(
+        self, post, person, stripe, decline_code
+    ):
+        invoice = open_invoice()
+        stripe_has(stripe, invoice, payments=declined(decline_code))
+
+        post(failed_invoice(invoice))
+
+        message, html = sent_receipt()
+        assert message.body.split("\n", 1)[0] == THE_PLAIN_FIRST_LINE
+        for text in (message.body, html):
+            assert decline_code not in text
+            assert "Your card" not in text
+
+    def test_with_no_failed_attempt_stated_no_reason_is_given(
+        self, post, person, stripe
+    ):
+        invoice = open_invoice()
+        stripe_has(stripe, invoice)
+
+        post(failed_invoice(invoice))
+
+        message, _ = sent_receipt()
+        assert message.body.split("\n", 1)[0] == THE_PLAIN_FIRST_LINE
+
+
+class TestTheUncollectibleInvoice(FailedPaymentCase):
+    def test_it_is_emailed_as_the_last_attempt_with_the_invoice_first(
+        self, post, person, stripe
+    ):
+        invoice = open_invoice(status="uncollectible", next_payment_attempt=None)
+        stripe_has(stripe, invoice)
+
+        post(failed_invoice(invoice))
+
+        message, html = sent_receipt()
+        assert "won't try again" in message.body
+        for text in (message.body, html):
+            first, second = the_two_links(text)
+            assert "https://invoice.stripe.com/i/in_1" in first
+            assert subscriptions_address() in second
+
+
 class TestWhenNoFailedPaymentEmailIsSent(FailedPaymentCase):
     @pytest.mark.parametrize(
         "changes",
         [
             {"status": "paid"},
             {"status": "void"},
-            {"status": "uncollectible"},
+            {"status": "draft"},
             {"subscription": None},
         ],
-        ids=["paid", "void", "uncollectible", "billing no subscription"],
+        ids=["paid", "void", "draft", "billing no subscription"],
     )
     def test_nothing_is_sent(self, post, person, stripe, caplog, changes):
         invoice = open_invoice(**changes)

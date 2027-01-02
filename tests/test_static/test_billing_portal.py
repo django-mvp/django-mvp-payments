@@ -93,3 +93,30 @@ class TestBillingPortalScript:
         outcome = click(renderedToken="token", status=200, clickOutside=True)
 
         assert outcome["posted"] is False
+
+    def test_the_button_is_disabled_and_busy_while_the_request_runs(self):
+        outcome = click(
+            renderedToken="token",
+            status=200,
+            body={"url": "https://billing.example.com/session"},
+        )
+
+        assert outcome["busyAfterClick"] is True
+
+    def test_a_second_click_while_the_request_runs_posts_nothing(self):
+        """A double click would otherwise open two portal sessions at Stripe."""
+        outcome = click(
+            renderedToken="token",
+            status=200,
+            body={"url": "https://billing.example.com/session"},
+            doubleClick=True,
+        )
+
+        assert outcome["posts"] == 1
+
+    @pytest.mark.parametrize("status", [500, 403])
+    def test_a_failure_gives_the_button_back(self, status):
+        outcome = click(renderedToken="token", status=status)
+
+        assert outcome["disabledAfter"] is False
+        assert outcome["busyAfter"] is False

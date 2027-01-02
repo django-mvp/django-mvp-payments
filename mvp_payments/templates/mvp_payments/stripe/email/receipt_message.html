@@ -9,6 +9,7 @@
   <c-stripe.email.summary>
     {% if number %}<c-stripe.email.summary-row label="{% translate 'Invoice number' %}" :value="number" />{% endif %}
     <c-stripe.email.summary-row label="{% translate 'Paid on' %}" value="{{ paid_at|date:'DATE_FORMAT' }}" />
+    {% if card %}<c-stripe.email.summary-row label="{% translate 'Paid with' %}" :value="card" />{% endif %}
   </c-stripe.email.summary>
   <c-stripe.email.summary>
     {% for line in lines %}
