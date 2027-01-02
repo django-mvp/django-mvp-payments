@@ -1,7 +1,7 @@
 # How to offer the plans page
 
 The plans page is a public page that draws every recurring price in your Stripe account. It needs
-the [Stripe app](install-the-stripe-app.md), a `STRIPE_SECRET_KEY`, and
+the [Stripe app](../how-to/install-the-stripe-app.md), a `STRIPE_SECRET_KEY`, and
 [the package's URLs](install-and-mount-the-package.md) mounted, because its checkout form posts
 to them.
 
@@ -28,7 +28,7 @@ to them.
 
 3. Add a product and a recurring price in the Stripe dashboard. The page shows it within an hour,
    or at once when a webhook reports the change: see
-   [point Stripe at the webhook](point-stripe-at-the-webhook.md). The hour is
+   [point Stripe at the webhook](../how-to/point-stripe-at-the-webhook.md). The hour is
    `STRIPE_CATALOGUE_TIMEOUT`.
 
 To draw the plans on a page of your own instead, use the `{% stripe_plans %}` tag described in

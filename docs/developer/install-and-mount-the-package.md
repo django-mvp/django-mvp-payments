@@ -2,7 +2,7 @@
 
 This adds the package to a django-mvp project and puts a Billing group in the Account Center. It
 needs no payment provider yet. The Stripe app, which gives the group a page to show, is a
-separate step: [install the Stripe app](install-the-stripe-app.md).
+separate step: [install the Stripe app](../how-to/install-the-stripe-app.md).
 
 1. Install the package:
 
@@ -43,5 +43,5 @@ separate step: [install the Stripe app](install-the-stripe-app.md).
    package, and the Account Center shows no payments entry, because a backend you have not
    installed contributes nothing.
 
-To see a page, [install the Stripe app](install-the-stripe-app.md). To offer a public plans page
+To see a page, [install the Stripe app](../how-to/install-the-stripe-app.md). To offer a public plans page
 as well, [offer the plans page](offer-the-plans-page.md).

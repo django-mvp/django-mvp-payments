@@ -4,7 +4,7 @@ What `mvp_payments` itself provides, apart from any backend: the URLs, the templ
 system checks and what a namespace contributes to the Account Center. The Stripe app is in the
 [Stripe app reference](stripe-app.md).
 
-To set it up, see [how to install and mount the package](../how-to/install-and-mount-the-package.md).
+To set it up, see [how to install and mount the package](../developer/install-and-mount-the-package.md).
 
 ## Settings
 

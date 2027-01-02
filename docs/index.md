@@ -26,10 +26,10 @@ a subscription lets a person see is your project's call.
 
 | To | Read |
 |---|---|
-| Add the package and see the Subscription page | [Install and mount the package](how-to/install-and-mount-the-package.md) |
+| Add the package and see the Subscription page | [Install and mount the package](developer/install-and-mount-the-package.md) |
 | Keep each user's Stripe subscription in your database | [Install the Stripe app](how-to/install-the-stripe-app.md) |
 | Tell Stripe where to send events | [Point Stripe at the webhook](how-to/point-stripe-at-the-webhook.md) |
-| Offer a public page of plans | [Offer the plans page](how-to/offer-the-plans-page.md) |
+| Offer a public page of plans | [Offer the plans page](developer/offer-the-plans-page.md) |
 | Gate a view on a subscription | [Check whether a user is subscribed](how-to/check-whether-a-user-is-subscribed.md) |
 | Send receipts and payment notices from your site | [Turn on the billing emails](developer/turn-on-the-billing-emails.md) |
 | Include Stripe records in a person's data copy and account deletion | [Declare the Stripe records to django-mvp-compliance](how-to/declare-the-stripe-records-to-django-mvp-compliance.md) |
