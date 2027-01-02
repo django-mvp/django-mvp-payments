@@ -469,7 +469,9 @@ class TestPlansWayToBuy:
 
         (href,) = re.findall(r'href="([^"]*\?next=[^"]*)"', card)
         query = parse_qs(urlsplit(html.unescape(href)).query)
-        assert query["next"] == ["/plans/?plan=price_basic_year#mvp-payments-price_basic_year"]
+        assert query["next"] == [
+            "/plans/?plan=price_basic_year#mvp-payments-price_basic_year"
+        ]
         assert "<form" not in card
 
     def test_a_signed_in_person_gets_a_form_posting_the_price_to_the_checkout(

@@ -2,9 +2,14 @@
 
 import ast
 import importlib.metadata
+import os
 import re
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
+import pytest
 from django.apps import apps
 from packaging.requirements import Requirement
 
@@ -218,3 +223,63 @@ class TestTemplateComments:
             if line.count("{#") != line.count("#}")
         )
         assert offenders == []
+
+
+#: How a contributor updates the English catalogue, as CONTRIBUTING.md gives it.
+UPDATE_CATALOGUE = (
+    "cd mvp_payments && DJANGO_SETTINGS_MODULE=tests.settings PYTHONPATH=.. "
+    "uv run django-admin makemessages -l en --no-location"
+)
+
+
+def without_creation_date(catalogue: Path) -> list[str]:
+    """A catalogue's lines, less the header line that changes on every run."""
+    return [
+        line
+        for line in catalogue.read_text().splitlines()
+        if not line.startswith('"POT-Creation-Date:')
+    ]
+
+
+@pytest.mark.skipif(
+    shutil.which("xgettext") is None, reason="GNU gettext is needed to extract strings"
+)
+class TestTheEnglishCatalogue:
+    """``mvp_payments/locale/en/LC_MESSAGES/django.po`` holds every string the source marks.
+
+    A project extends it to translate the package, so a wrapped string missing from it
+    cannot be translated. ``makemessages`` runs over a copy of the package and the result is
+    compared with the committed file. Skipped where GNU gettext is not installed.
+    """
+
+    def test_the_committed_catalogue_matches_the_source(self, tmp_path):
+        package = Path(mvp_payments.__file__).parent
+        catalogue = Path("locale/en/LC_MESSAGES/django.po")
+        copy = tmp_path / "mvp_payments"
+        shutil.copytree(package, copy, ignore=shutil.ignore_patterns("__pycache__"))
+
+        # -P keeps the working directory off the path: its stripe/ would hide the SDK.
+        subprocess.run(
+            [
+                sys.executable,
+                "-P",
+                "-m",
+                "django",
+                "makemessages",
+                "-l",
+                "en",
+                "--no-location",
+            ],
+            cwd=copy,
+            env={
+                **os.environ,
+                "DJANGO_SETTINGS_MODULE": "tests.settings",
+                "PYTHONPATH": str(package.parent),
+            },
+            capture_output=True,
+            check=True,
+        )
+
+        assert without_creation_date(copy / catalogue) == without_creation_date(
+            package / catalogue
+        ), f"The catalogue is out of date. Update it with: {UPDATE_CATALOGUE}"

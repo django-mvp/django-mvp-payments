@@ -239,7 +239,9 @@ class TestTheWordsAVisitorReads:
             cotton_render(
                 "stripe.provider-return", state={"attempt": 1, "poll_url": "/b/?r=2"}
             ),
-            cotton_render("stripe.provider-return", state={"attempt": 5, "poll_url": None}),
+            cotton_render(
+                "stripe.provider-return", state={"attempt": 5, "poll_url": None}
+            ),
         ]
 
         for html in rendered:
@@ -272,7 +274,8 @@ def plans_on_offer(intervals=("month", "year")):
     return {
         "prices": prices,
         "intervals": [
-            {"key": f"{interval}_1", "label": interval.title()} for interval in intervals
+            {"key": f"{interval}_1", "label": interval.title()}
+            for interval in intervals
         ],
         "first_interval": f"{intervals[0]}_1",
         "held": [],

@@ -14,4 +14,4 @@ Every string a person reads is wrapped for translation, and `mvp_payments/locale
 cd mvp_payments && DJANGO_SETTINGS_MODULE=tests.settings PYTHONPATH=.. uv run django-admin makemessages -l en --no-location
 ```
 
-`tests/test_locale.py` fails while the committed catalogue differs from what that command writes. It needs GNU gettext installed and is skipped without it.
+`TestTheEnglishCatalogue` in `tests/test_app.py` fails while the committed catalogue differs from what that command writes. It needs GNU gettext installed and is skipped without it.

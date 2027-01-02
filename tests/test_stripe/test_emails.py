@@ -492,7 +492,9 @@ class TestTheCardOnTheReceipt(ReceiptCase):
         stripe_has(
             stripe,
             invoice,
-            payments=[invoice_payment_payload("inpay_1", "in_1", payment_intent=intent)],
+            payments=[
+                invoice_payment_payload("inpay_1", "in_1", payment_intent=intent)
+            ],
         )
 
         post(paid_invoice(invoice))
@@ -954,9 +956,7 @@ def declined(decline_code=None, code="card_declined"):
     """The invoice's one payment, declined for the reason given."""
     intent = declined_intent_payload("pi_1", code=code, decline_code=decline_code)
     return [
-        invoice_payment_payload(
-            "inpay_1", "in_1", payment_intent=intent, status="open"
-        )
+        invoice_payment_payload("inpay_1", "in_1", payment_intent=intent, status="open")
     ]
 
 
@@ -964,7 +964,11 @@ class TestTheDeclineReason(FailedPaymentCase):
     @pytest.mark.parametrize(
         ("decline_code", "code", "words"),
         [
-            ("insufficient_funds", "card_declined", "Your card didn't have enough funds."),
+            (
+                "insufficient_funds",
+                "card_declined",
+                "Your card didn't have enough funds.",
+            ),
             (None, "expired_card", "Your card has expired."),
             ("expired_card", "expired_card", "Your card has expired."),
         ],

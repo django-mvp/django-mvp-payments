@@ -185,7 +185,9 @@ class TestSignInUrl:
     def test_the_plan_and_its_card_are_carried_through_sign_in(self):
         url = PlanChoices.sign_in_url("/plans/", "price_a")
 
-        assert parse_qs(urlsplit(url).query)["next"] == ["/plans/?plan=price_a#mvp-payments-price_a"]
+        assert parse_qs(urlsplit(url).query)["next"] == [
+            "/plans/?plan=price_a#mvp-payments-price_a"
+        ]
 
     def test_a_login_url_with_a_query_keeps_it_and_still_carries_next(self, settings):
         settings.LOGIN_URL = "/accounts/login/?from=plans"
