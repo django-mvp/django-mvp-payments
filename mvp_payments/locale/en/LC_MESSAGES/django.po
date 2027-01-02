@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-02 07:19-0600\n"
+"POT-Creation-Date: 2027-01-02 07:24-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -596,10 +596,20 @@ msgid ""
 "href=\"%(subscriptions_url)s\">update your payment details</a>."
 msgstr ""
 
+#, python-format
+msgid ""
+"You're receiving this because you have a subscription on <a "
+"href=\"%(site_url)s\">%(site_name)s</a>."
+msgstr ""
+
 msgid "Or pay the invoice now with another card"
 msgstr ""
 
 msgid "To change the card we charge from now on, update your payment details"
+msgstr ""
+
+#, python-format
+msgid "You're receiving this because you have a subscription on %(site_name)s."
 msgstr ""
 
 #, python-format

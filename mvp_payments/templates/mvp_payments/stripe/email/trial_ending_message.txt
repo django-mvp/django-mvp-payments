@@ -13,4 +13,6 @@
 {% translate "Add a payment method" %}: {{ subscriptions_url }}
 
 {% blocktranslate %}Don't want to continue? Cancel before {{ trial_date }} at {{ trial_time }} and you won't be charged.{% endblocktranslate %}{% endif %}
+
+{% email_site_name as site_name %}{% blocktranslate %}You're receiving this because you have a subscription on {{ site_name }}.{% endblocktranslate %}
 {% endautoescape %}
