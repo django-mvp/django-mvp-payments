@@ -153,7 +153,9 @@ and once without, and read each email.
 
 ---
 
-### User Story 5 - A subscriber whose bank asks them to confirm a payment confirms it (Priority: P2)
+### User Story 5 - A subscriber whose bank asks them to confirm a payment confirms it (Priority: P2) — **delivered**
+
+Delivered in https://github.com/django-mvp/django-mvp-payments/pull/171
 
 Issue: https://github.com/django-mvp/django-mvp-payments/issues/150
 
