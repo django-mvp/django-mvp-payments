@@ -27,6 +27,7 @@ DEFAULTS: dict[str, Any] = {
     "STRIPE_EMAIL_RECEIPT": False,
     "STRIPE_EMAIL_PAYMENT_FAILED": False,
     "STRIPE_EMAIL_TRIAL_ENDING": False,
+    "STRIPE_EMAIL_PAYMENT_ACTION_REQUIRED": False,
 }
 
 #: The keys whose value is a number of seconds.
@@ -37,6 +38,7 @@ BOOLEANS = (
     "STRIPE_EMAIL_RECEIPT",
     "STRIPE_EMAIL_PAYMENT_FAILED",
     "STRIPE_EMAIL_TRIAL_ENDING",
+    "STRIPE_EMAIL_PAYMENT_ACTION_REQUIRED",
 )
 
 

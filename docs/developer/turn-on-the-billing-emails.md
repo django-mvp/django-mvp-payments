@@ -1,8 +1,9 @@
 # How to turn on the billing emails
 
-The Stripe app can send three emails itself, in your site's layout and language, through your
-project's email backend: a receipt, a notice that a payment failed and a reminder before a trial
-ends. All three are off by default, so a project that still relies on Stripe's own emails never
+The Stripe app can send four emails itself, in your site's layout and language, through your
+project's email backend: a receipt, a notice that a payment failed, a request to confirm a payment
+the card's bank is holding (such as for 3D Secure) and a reminder before a trial ends. All four are
+off by default, so a project that still relies on Stripe's own emails never
 sends two. Do this once the [webhook is set up](../how-to/point-stripe-at-the-webhook.md).
 
 ## Choose the emails
@@ -14,6 +15,7 @@ MVP_PAYMENTS = {
     # ...
     "STRIPE_EMAIL_RECEIPT": True,
     "STRIPE_EMAIL_PAYMENT_FAILED": True,
+    "STRIPE_EMAIL_PAYMENT_ACTION_REQUIRED": True,
     "STRIPE_EMAIL_TRIAL_ENDING": True,
 }
 ```
@@ -27,7 +29,12 @@ get both. In the Dashboard these are under Settings, Customer emails.
 |---|---|---|
 | `STRIPE_EMAIL_RECEIPT` | `invoice.paid` | Successful payments, the receipt |
 | `STRIPE_EMAIL_PAYMENT_FAILED` | `invoice.payment_failed` | Failed payments |
+| `STRIPE_EMAIL_PAYMENT_ACTION_REQUIRED` | `invoice.payment_action_required` | Under Settings, Billing, Subscriptions and emails: the Stripe-hosted link sent when a payment needs 3D Secure confirmation |
 | `STRIPE_EMAIL_TRIAL_ENDING` | `customer.subscription.trial_will_end` | Upcoming renewals, the trial-ending reminder |
+
+Stripe can report an attempt that needs confirming as a failed payment too. With both
+`STRIPE_EMAIL_PAYMENT_FAILED` and `STRIPE_EMAIL_PAYMENT_ACTION_REQUIRED` on, the person then gets
+both emails, and the failed-payment one gives the bank's request as the reason.
 
 A value that is not `True` or `False` is reported by `manage.py check`, and the message names the
 setting. The [settings reference](../reference/stripe-app.md#settings) lists them all.
@@ -60,14 +67,18 @@ the last attempt fails, the person gets an email for that final failure, whose m
 the invoice on Stripe's hosted page. A failed payment whose invoice was paid or voided before the
 email is written sends nothing.
 
+A payment waiting to be confirmed is emailed only while its invoice is open. One that was confirmed,
+or whose invoice was voided, before the email is written sends nothing.
+
 ## Change an email
 
 Each email has three templates in `mvp_payments/stripe/email/`: `<name>_subject.txt`,
-`<name>_message.txt` and `<name>_message.html`, where `<name>` is `receipt`, `payment_failed` or
-`trial_ending`. To replace one, put a file of the same name at the same path in a `templates`
+`<name>_message.txt` and `<name>_message.html`, where `<name>` is `receipt`, `payment_failed`,
+`payment_action_required` or `trial_ending`. To replace one, put a file of the same name at the same path in a `templates`
 directory of your own app, listed before `mvp_payments.stripe` in `INSTALLED_APPS`, or in a
 directory in your template settings. The [reference](../reference/stripe-app.md#module-names) lists what
-each template is given, under `ReceiptEmail`, `PaymentFailedEmail` and `TrialEndingEmail`.
+each template is given, under `ReceiptEmail`, `PaymentFailedEmail`, `PaymentActionRequiredEmail` and
+`TrialEndingEmail`.
 
 The HTML emails lay out their amounts with two components, `<c-stripe.email.summary>` and
 `<c-stripe.email.summary-row>`. Replace either the same way, at `cotton/stripe/email/summary.html`

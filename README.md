@@ -126,8 +126,8 @@ the rest of the setup, and the
 [Stripe app reference](https://github.com/django-mvp/django-mvp-payments/blob/main/docs/reference/stripe-app.md)
 the settings, the records and the webhook.
 
-To send a receipt, a failed-payment notice and a trial-ending reminder from the site instead of
-Stripe, see
+To send a receipt, a failed-payment notice, a request to confirm a payment and a trial-ending
+reminder from the site instead of Stripe, see
 [how to turn on the billing emails](https://github.com/django-mvp/django-mvp-payments/blob/main/docs/developer/turn-on-the-billing-emails.md).
 
 If your project uses [django-mvp-compliance](https://github.com/django-mvp/django-mvp-compliance)
@@ -282,7 +282,7 @@ To have the demo record subscriptions made in the sandbox, forward Stripe's webh
 
 ```bash
 stripe listen --forward-to localhost:8020/account/billing/stripe/webhook/ \
-  --events checkout.session.completed,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,customer.subscription.paused,customer.subscription.resumed,customer.deleted,product.created,product.updated,product.deleted,price.created,price.updated,price.deleted,invoice.paid,invoice.payment_failed,customer.subscription.trial_will_end
+  --events checkout.session.completed,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,customer.subscription.paused,customer.subscription.resumed,customer.deleted,product.created,product.updated,product.deleted,price.created,price.updated,price.deleted,invoice.paid,invoice.payment_failed,invoice.payment_action_required,customer.subscription.trial_will_end
 ```
 
 It prints a `whsec_...` signing secret. Put it in `demo/.env` as `STRIPE_TEST_WEBHOOK_SECRET` and

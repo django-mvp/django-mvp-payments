@@ -153,6 +153,39 @@ and once without, and read each email.
 
 ---
 
+### User Story 5 - A subscriber whose bank asks them to confirm a payment confirms it (Priority: P2) — **delivered**
+
+Delivered in https://github.com/django-mvp/django-mvp-payments/pull/171
+
+Issue: https://github.com/django-mvp/django-mvp-payments/issues/150
+
+A subscriber whose card's bank wants the payment confirmed, such as with 3D Secure, is told so by
+the site: which plan and amount, and where to confirm it. The way offered first is the hosted
+invoice page, where the payment is confirmed. Updating payment details through the user
+subscriptions page is offered second.
+
+**Why this priority**: A renewal waiting for confirmation stays unpaid until the person happens to
+visit, and ends the subscription if they never do.
+
+**Independent Test**: With the payment-confirmation email turned on, deliver a verified
+`invoice.payment_action_required` event for a customer the site keeps, and read the email.
+
+**Acceptance Scenarios**:
+
+1. **Given** the payment-confirmation email is turned on, **When** Stripe delivers
+   `invoice.payment_action_required` for an open invoice that bills a subscription, **Then** one
+   email goes to the address on the subscriber's site account, naming the plan and the amount due,
+   and offering first a link to the hosted invoice, then a link to the user subscriptions page.
+2. **Given** the invoice is no longer open by the time the email is written, or bills no
+   subscription, **When** Stripe delivers `invoice.payment_action_required`, **Then** no email is
+   sent.
+3. **Given** the email has already been sent for an event, **When** Stripe delivers the same event
+   again, **Then** no second email is sent.
+4. **Given** the setting is off, **When** Stripe delivers `invoice.payment_action_required`,
+   **Then** no email is sent.
+
+---
+
 ### User Story 3 - A subscriber whose trial is ending decides whether to keep the plan (Priority: P2) — **delivered**
 
 Delivered in https://github.com/django-mvp/django-mvp-payments/pull/152
@@ -341,13 +374,20 @@ lists the checks.
 - **FR-020**: When the subscription is set to cancel, the email MUST say it ends with the trial and
   nothing will be charged.
 
+**Asking for a payment to be confirmed (US5)**
+
+- **FR-026**: `invoice.payment_action_required` MUST send an email for an open invoice that bills a
+  subscription, naming the plan and the amount due, offering first the hosted invoice, where the
+  payment is confirmed, and second the user subscriptions page.
+
 **Turning them on, and making them the project's own (US4)**
 
 - **FR-021**: The Stripe app MUST read `MVP_PAYMENTS["STRIPE_EMAIL_RECEIPT"]`,
-  `MVP_PAYMENTS["STRIPE_EMAIL_PAYMENT_FAILED"]` and `MVP_PAYMENTS["STRIPE_EMAIL_TRIAL_ENDING"]`,
+  `MVP_PAYMENTS["STRIPE_EMAIL_PAYMENT_FAILED"]`, `MVP_PAYMENTS["STRIPE_EMAIL_PAYMENT_ACTION_REQUIRED"]`
+  and `MVP_PAYMENTS["STRIPE_EMAIL_TRIAL_ENDING"]`,
   each `False` when the project leaves it out, and the system check for unknown keys MUST know
   them.
-- **FR-022**: A system check MUST report any of the three set to something other than `True` or
+- **FR-022**: A system check MUST report any of the four set to something other than `True` or
   `False`, naming it.
 - **FR-023**: Each email's subject, plain-text body and HTML body MUST be a template of its own
   under `mvp_payments/stripe/email/`, which a project replaces by shipping a template of the same

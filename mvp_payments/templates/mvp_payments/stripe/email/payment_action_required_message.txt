@@ -1,0 +1,12 @@
+{% load i18n mvp_email %}{% autoescape off %}{% email_url subscriptions_path as subscriptions_url %}{% if name %}{% blocktranslate %}Hi {{ name }}, your bank needs you to confirm your payment of {{ amount }} for {{ plan }}.{% endblocktranslate %}{% else %}{% blocktranslate %}Your bank needs you to confirm your payment of {{ amount }} for {{ plan }}.{% endblocktranslate %}{% endif %}
+
+{% translate "The payment isn't taken until you confirm it. It only takes a moment, on the invoice page." %}
+
+{% if number %}{% translate "Invoice number" %}: {{ number }}
+{% endif %}{% translate "Amount due" %}: {{ amount }}
+
+{% translate "Confirm the payment" %}: {{ invoice_url }}
+{% translate "To pay with another card from now on, update your payment details" %}: {{ subscriptions_url }}
+
+{% email_site_name as site_name %}{% blocktranslate %}You're receiving this because you have a subscription on {{ site_name }}.{% endblocktranslate %}
+{% endautoescape %}

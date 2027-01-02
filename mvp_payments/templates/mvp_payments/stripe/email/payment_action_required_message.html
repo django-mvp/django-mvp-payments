@@ -1,0 +1,19 @@
+{% extends "mvp/email/base.html" %}
+{% load i18n mvp_email %}
+{% block subject %}{{ subject }}{% endblock %}
+{% block preheader %}{% blocktranslate %}Your bank needs you to confirm your payment of {{ amount }} before it goes through.{% endblocktranslate %}{% endblock %}
+{% block body %}
+  {% email_url subscriptions_path as subscriptions_url %}
+  <h1>{% translate "Confirm your payment" %}</h1>
+  <c-mvp.email.text>{% if name %}{% blocktranslate %}Hi {{ name }}, your bank needs you to confirm your payment of {{ amount }} for {{ plan }}.{% endblocktranslate %}{% else %}{% blocktranslate %}Your bank needs you to confirm your payment of {{ amount }} for {{ plan }}.{% endblocktranslate %}{% endif %}</c-mvp.email.text>
+  <c-mvp.email.text>{% translate "The payment isn't taken until you confirm it. It only takes a moment, on the invoice page." %}</c-mvp.email.text>
+  <c-stripe.email.summary>
+    {% if number %}<c-stripe.email.summary-row label="{% translate 'Invoice number' %}" :value="number" />{% endif %}
+    <c-stripe.email.summary-row label="{% translate 'Amount due' %}" value="{{ amount }}" total />
+  </c-stripe.email.summary>
+  <c-mvp.email.button :href="invoice_url" text="{% translate 'Confirm the payment' %}" />
+  <c-mvp.email.note><p>{% blocktranslate %}To pay with another card from now on, <a href="{{ subscriptions_url }}">update your payment details</a>.{% endblocktranslate %}</p></c-mvp.email.note>
+{% endblock %}
+{% block footer %}
+  <p>{% blocktranslate %}You're receiving this because you have a subscription on <a href="{{ site_url }}">{{ site_name }}</a>.{% endblocktranslate %}</p>
+{% endblock %}
