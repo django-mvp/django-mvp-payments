@@ -229,7 +229,7 @@ class SubscriptionDisplay:
 
     @admin.display(description=_("price"))
     def price(self, obj: Subscription) -> str:
-        """Show the amount in its own currency, or nothing when Stripe reported no amount.
+        """Show the amount in its own currency, or nothing without an amount.
 
         Args:
             obj: The subscription.
