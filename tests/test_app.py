@@ -245,11 +245,12 @@ def without_creation_date(catalogue: Path) -> list[str]:
     shutil.which("xgettext") is None, reason="GNU gettext is needed to extract strings"
 )
 class TestTheEnglishCatalogue:
-    """``mvp_payments/locale/en/LC_MESSAGES/django.po`` holds every string the source marks.
+    """The English catalogue holds every string the source marks for translation.
 
-    A project extends it to translate the package, so a wrapped string missing from it
-    cannot be translated. ``makemessages`` runs over a copy of the package and the result is
-    compared with the committed file. Skipped where GNU gettext is not installed.
+    ``mvp_payments/locale/en/LC_MESSAGES/django.po`` is what a project extends to
+    translate the package, so a wrapped string missing from it cannot be translated.
+    ``makemessages`` runs over a copy of the package and the result is compared with
+    the committed file. Skipped where GNU gettext is not installed.
     """
 
     def test_the_committed_catalogue_matches_the_source(self, tmp_path):

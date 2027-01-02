@@ -82,8 +82,8 @@ class SubscriptionReader:
         """Say whether any of the person's subscriptions counts as being subscribed.
 
         The Stripe app's ``SubscriptionQuerySet.subscribed`` answers, so no status is
-        named here (ADR 0003). It is narrower than current: a subscription still awaiting
-        a payment, or held, is current without counting as subscribed.
+        named here (ADR 0003). It is narrower than current: a subscription still
+        awaiting a payment, or held, is current without counting as subscribed.
 
         Args:
             user: The person to ask about, who may not be signed in.

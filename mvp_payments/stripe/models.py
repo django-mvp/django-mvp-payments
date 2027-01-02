@@ -325,10 +325,11 @@ class Customer(models.Model):
             return_url: Where Stripe sends the reader once the change is done.
 
         Returns:
-            The flow for the customer's subscription, or ``None`` unless their one current
-            subscription is subscribed. The subscriptions page lists every current
-            subscription, so with several the portal's home lets them pick, even when only
-            one of them could be changed; with none subscribed there is nothing to change.
+            The flow for the customer's subscription, or ``None`` unless their one
+            current subscription is subscribed. The subscriptions page lists every
+            current subscription, so with several the portal's home lets them pick,
+            even when only one of them could be changed; with none subscribed there is
+            nothing to change.
         """
         current = list(self.subscriptions.current()[:2])
         subscribed = list(self.subscriptions.subscribed()[:2])
