@@ -576,6 +576,23 @@ class TestTheCardOnTheReceipt(ReceiptCase):
             assert "Paid with" not in text
             assert "ending" not in text
 
+    def test_a_failure_to_read_the_payments_sends_the_receipt_without_the_card(
+        self, post, person, stripe, caplog
+    ):
+        """A restricted key may not read invoice payments; the card is a detail."""
+        invoice = invoice_payload("in_1", "cus_1")
+        stripe_has(stripe, invoice)
+        stripe.respond_with_error(
+            "GET", "/v1/invoice_payments", code="permission_denied", status=403
+        )
+
+        post(paid_invoice(invoice))
+
+        message, _ = sent_receipt()
+        assert "Paid with" not in message.body
+        assert "in_1" in caplog.text
+        assert "canned permission_denied" not in caplog.text
+
 
 class TestTheLines(ReceiptCase):
     def test_every_page_of_lines_is_stated(self, post, person, stripe):

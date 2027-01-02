@@ -65,3 +65,15 @@ document.addEventListener("click", (event) => {
       release();
     });
 });
+
+// A reader who leaves Stripe with the browser's Back button can get this page back from the
+// back/forward cache, with the button still disabled from the click that left it.
+window.addEventListener("pageshow", (event) => {
+  if (!event.persisted) return;
+  document
+    .querySelectorAll("[data-mvp-payments-portal-link] button[aria-busy]")
+    .forEach((button) => {
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+    });
+});

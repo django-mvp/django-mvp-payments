@@ -4,7 +4,7 @@
 //
 // Usage: node billing_portal_harness.js <path to billing_portal.js> '<scenario JSON>'
 // Scenario: { cookie, renderedToken, status, redirected, body, noStaleMessage,
-//             clickOutside, doubleClick }
+//             clickOutside, doubleClick, restoredFromCache }
 const fs = require("fs");
 const vm = require("vm");
 
@@ -39,6 +39,7 @@ const target = {
 };
 
 let clickListener = null;
+let pageshowListener = null;
 const sent = { posts: 0 };
 const context = {
   document: {
@@ -46,8 +47,14 @@ const context = {
     addEventListener: (type, listener) => {
       if (type === "click") clickListener = listener;
     },
+    querySelectorAll: () => (button.disabled ? [button] : []),
   },
-  window: { location: { href: "about:blank" } },
+  window: {
+    location: { href: "about:blank" },
+    addEventListener: (type, listener) => {
+      if (type === "pageshow") pageshowListener = listener;
+    },
+  },
   fetch: (url, options) => {
     sent.url = url;
     sent.posts += 1;
@@ -70,6 +77,7 @@ const busyAfterClick = button.disabled && attributes["aria-busy"] === "true";
 if (scenario.doubleClick) clickListener({ target });
 
 setTimeout(() => {
+  if (scenario.restoredFromCache) pageshowListener({ persisted: true });
   const stale = messages["[data-mvp-payments-portal-link-stale]"];
   console.log(
     JSON.stringify({

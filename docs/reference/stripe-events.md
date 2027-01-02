@@ -82,7 +82,10 @@ The receipt names the plan (the site's record of the subscription, otherwise the
 product as Stripe names it), the invoice number, the date it was paid and, when a card paid it, the
 card as "Visa ending 4242": the brand and last four digits on the charge of the invoice's payment,
 read from Stripe's invoice payments. A brand the app has no name for is written "Card ending 4242",
-and a payment by anything other than a card names nothing. It lists every line of the
+and a payment by anything other than a card names nothing. When the invoice payments cannot be read, for
+example with a restricted key that lacks read access to them, the receipt goes without the card
+line and the failure is logged; the decline reason in the failed-payment email below is left out
+the same way. It lists every line of the
 invoice, across all pages, with the period it covers and its amount. A credit for unused time, the
 remaining time of a change, and a line of several seats are labelled from the product's name in the
 reader's language. Below the lines it shows the subtotal, each discount and tax (a tax by its rate's

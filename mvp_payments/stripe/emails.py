@@ -139,6 +139,10 @@ class BillingEmail:
     ) -> list[dict[str, Any]]:
         """List the payments made or tried against an invoice, newest first.
 
+        What is read from them is a detail an email can go without, so a failure to
+        ask Stripe, such as a restricted key that may not read invoice payments, is
+        logged as the exception's class and answered with no payments.
+
         Args:
             stripe_client: The client to ask Stripe with.
             invoice_id: The invoice.
@@ -146,11 +150,19 @@ class BillingEmail:
 
         Returns:
             Each payment's ``payment`` as Stripe states it: its type and the payment
-            intent or charge behind it.
+            intent or charge behind it. Empty when Stripe could not be asked.
         """
-        payments = stripe_client.v1.invoice_payments.list(
-            params={"invoice": invoice_id, "expand": expand}
-        )
+        try:
+            payments = stripe_client.v1.invoice_payments.list(
+                params={"invoice": invoice_id, "expand": expand}
+            )
+        except stripe.StripeError as error:
+            logger.warning(
+                "Could not read the payments of invoice %s: %s.",
+                invoice_id,
+                type(error).__name__,
+            )
+            return []
         return [payment.to_dict()["payment"] for payment in payments.data]
 
     def plan_name(

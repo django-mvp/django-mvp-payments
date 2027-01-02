@@ -286,8 +286,10 @@ precede `mvp` (see the README's Install step).
 
 ```html
 {% extends "mvp/account/base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block account.content %}
+  {# The controls bring this script themselves. The page brings it too, because a control can arrive later, in the polled region's swap, after the head has been written. The same block is written once. #}
+  <c-portal to="head"><script defer src="{% static 'mvp_payments/stripe/billing_portal.js' %}"></script></c-portal>
   <c-mvp.page>
     <c-mvp.page.title :title="page.title" />
     {# Outside the polled region, so it persists across swaps and is announced when its text changes. #}

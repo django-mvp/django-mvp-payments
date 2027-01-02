@@ -120,3 +120,24 @@ class TestBillingPortalScript:
 
         assert outcome["disabledAfter"] is False
         assert outcome["busyAfter"] is False
+
+    def test_the_page_coming_back_from_the_browser_cache_gives_the_button_back(self):
+        """Back from Stripe with the browser's Back button, not Stripe's return link."""
+        outcome = click(
+            renderedToken="token",
+            status=200,
+            body={"url": "https://billing.example.com/session"},
+            restoredFromCache=True,
+        )
+
+        assert outcome["disabledAfter"] is False
+        assert outcome["busyAfter"] is False
+
+    def test_a_successful_request_keeps_the_button_busy_while_the_reader_leaves(self):
+        outcome = click(
+            renderedToken="token",
+            status=200,
+            body={"url": "https://billing.example.com/session"},
+        )
+
+        assert outcome["disabledAfter"] is True
