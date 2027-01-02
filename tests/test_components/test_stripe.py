@@ -7,6 +7,8 @@ overriding this page's template, or placing one of these components elsewhere, r
 
 import re
 
+import pytest
+
 from mvp_payments.money import Money
 from mvp_payments.namespaces.stripe_records import CurrentSubscription
 from tests.dates import PERIOD_END, PERIOD_START, as_displayed
@@ -256,6 +258,7 @@ class TestStandalone:
         assert "You don't have an active subscription." in html
 
 
+@pytest.mark.django_db
 class TestEmailSummary:
     def test_each_row_shows_its_label_detail_and_value(self, cotton_render):
         html = cotton_render(
